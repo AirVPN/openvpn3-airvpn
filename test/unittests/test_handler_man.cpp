@@ -328,7 +328,7 @@ TEST(HandlerManSend, PendingSchedulesAuthPendingTimeout)
     inst->auth_request(make_auth_creds("alice"), AuthCert::Ptr(), PeerAddr::Ptr());
     handler.pending_decision->pending(30);
 
-    ASSERT_EQ(session.pending_timeout_seconds, 30u);
+    ASSERT_EQ(session.pending_timeout_seconds, 30U);
     ASSERT_EQ(session.push_reply_calls, 0);
 }
 
@@ -468,13 +468,13 @@ TEST(HandlerManSend, StopReleasesPoolAddressAfterDeniedAuth)
     RecordingHandler handler;
     FakeSession session;
     auto inst = make_instance(routes, &session, handler);
-    ASSERT_EQ(routes.table.size(), 1u);
+    ASSERT_EQ(routes.table.size(), 1U);
 
     inst->auth_request(make_auth_creds("alice"), AuthCert::Ptr(), PeerAddr::Ptr());
     handler.pending_decision->deny(DenyReason::InvalidCredentials);
     inst->stop();
 
-    ASSERT_EQ(routes.table.size(), 0u);
+    ASSERT_EQ(routes.table.size(), 0U);
 
     // The single-address pool is usable again, which it would not be if the
     // denied session had held on to its assignment.
@@ -491,11 +491,11 @@ TEST(HandlerManSend, StopReleasesPoolAddressForConnectedSession)
 
     FakeSession session;
     ManClientInstance::Send::Ptr inst = factory.new_man_obj(&session);
-    ASSERT_EQ(routes.table.size(), 1u);
+    ASSERT_EQ(routes.table.size(), 1U);
 
     inst->stop();
-    ASSERT_EQ(routes.table.size(), 0u);
-    ASSERT_EQ(routes.pool.available(), 252u);
+    ASSERT_EQ(routes.table.size(), 0U);
+    ASSERT_EQ(routes.pool.available(), 252U);
 }
 
 // Destroying the instance without anyone calling stop() must still give the
@@ -511,11 +511,11 @@ TEST(HandlerManSend, DestructionAloneReleasesThePoolAddress)
     FakeSession session;
     {
         ManClientInstance::Send::Ptr inst = factory.new_man_obj(&session);
-        ASSERT_EQ(routes.table.size(), 1u);
+        ASSERT_EQ(routes.table.size(), 1U);
     }
 
-    ASSERT_EQ(routes.table.size(), 0u);
-    ASSERT_EQ(routes.pool.available(), 252u);
+    ASSERT_EQ(routes.table.size(), 0U);
+    ASSERT_EQ(routes.pool.available(), 252U);
 }
 
 TEST(HandlerManFactory, AssignsAddressAndConstructsInstance)
@@ -605,12 +605,12 @@ TEST(HandlerManNcp, CipherMembershipIsExactAndTokenwise)
 TEST(LiveCounters, StartsEmptyAndTracksConnects)
 {
     LiveCounters c;
-    ASSERT_EQ(c.connected_clients(), 0u);
+    ASSERT_EQ(c.connected_clients(), 0U);
     c.client_connected();
     c.client_connected();
-    ASSERT_EQ(c.connected_clients(), 2u);
+    ASSERT_EQ(c.connected_clients(), 2U);
     c.client_disconnected();
-    ASSERT_EQ(c.connected_clients(), 1u);
+    ASSERT_EQ(c.connected_clients(), 1U);
 }
 
 // An unbalanced decrement must not wrap a size_t to ~1.8e19 and report that as
@@ -619,11 +619,11 @@ TEST(LiveCounters, DisconnectBelowZeroClampsInsteadOfWrapping)
 {
     LiveCounters c;
     c.client_disconnected();
-    ASSERT_EQ(c.connected_clients(), 0u);
+    ASSERT_EQ(c.connected_clients(), 0U);
     c.client_connected();
     c.client_disconnected();
     c.client_disconnected();
-    ASSERT_EQ(c.connected_clients(), 0u);
+    ASSERT_EQ(c.connected_clients(), 0U);
 }
 
 TEST(HandlerManCounters, AdmittedClientIsCounted)
@@ -635,15 +635,15 @@ TEST(HandlerManCounters, AdmittedClientIsCounted)
     auto inst = make_instance(routes, &session, handler, 1, counters);
 
     inst->auth_request(make_auth_creds("alice"), AuthCert::Ptr(), PeerAddr::Ptr());
-    ASSERT_EQ(counters->connected_clients(), 0u); // authenticating, not admitted
+    ASSERT_EQ(counters->connected_clients(), 0U); // authenticating, not admitted
 
     handler.pending_decision->allow();
     ASSERT_EQ(handler.connected_calls, 1);
-    ASSERT_EQ(counters->connected_clients(), 1u);
+    ASSERT_EQ(counters->connected_clients(), 1U);
 
     inst->stop();
     ASSERT_EQ(handler.disconnected_calls, 1);
-    ASSERT_EQ(counters->connected_clients(), 0u);
+    ASSERT_EQ(counters->connected_clients(), 0U);
 }
 
 // A denied client reports a disconnect it never had a connect for. Decrementing
@@ -660,10 +660,10 @@ TEST(HandlerManCounters, DeniedClientIsNeverCounted)
     handler.pending_decision->deny(DenyReason::InvalidCredentials);
 
     ASSERT_EQ(handler.disconnected_calls, 1); // the embedder still hears about it
-    ASSERT_EQ(counters->connected_clients(), 0u);
+    ASSERT_EQ(counters->connected_clients(), 0U);
 
     inst->stop();
-    ASSERT_EQ(counters->connected_clients(), 0u);
+    ASSERT_EQ(counters->connected_clients(), 0U);
 }
 
 // stop() is reachable more than once (pre_stop, then a transport-driven stop),
@@ -678,12 +678,12 @@ TEST(HandlerManCounters, RepeatedStopDecrementsOnce)
 
     inst->auth_request(make_auth_creds("alice"), AuthCert::Ptr(), PeerAddr::Ptr());
     handler.pending_decision->allow();
-    ASSERT_EQ(counters->connected_clients(), 1u);
+    ASSERT_EQ(counters->connected_clients(), 1U);
 
     inst->stop();
     inst->stop();
     ASSERT_EQ(handler.disconnected_calls, 1);
-    ASSERT_EQ(counters->connected_clients(), 0u);
+    ASSERT_EQ(counters->connected_clients(), 0U);
 }
 
 TEST(HandlerManCounters, CountIsSharedAcrossInstances)
@@ -701,12 +701,12 @@ TEST(HandlerManCounters, CountIsSharedAcrossInstances)
     h1.pending_decision->allow();
     i2->auth_request(make_auth_creds("bob"), AuthCert::Ptr(), PeerAddr::Ptr());
     h2.pending_decision->allow();
-    ASSERT_EQ(counters->connected_clients(), 2u);
+    ASSERT_EQ(counters->connected_clients(), 2U);
 
     i1->stop();
-    ASSERT_EQ(counters->connected_clients(), 1u);
+    ASSERT_EQ(counters->connected_clients(), 1U);
     i2->stop();
-    ASSERT_EQ(counters->connected_clients(), 0u);
+    ASSERT_EQ(counters->connected_clients(), 0U);
 }
 
 // A client that never authenticated at all -- the transport dropped it -- must
@@ -723,7 +723,7 @@ TEST(HandlerManCounters, StopWithoutAuthLeavesTheCountAlone)
     inst->stop();
 
     ASSERT_EQ(handler.disconnected_calls, 0);
-    ASSERT_EQ(counters->connected_clients(), 1u);
+    ASSERT_EQ(counters->connected_clients(), 1U);
 }
 
 TEST(HandlerManFactory, RefusesNullCounters)

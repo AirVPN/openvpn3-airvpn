@@ -375,7 +375,7 @@ class Nrpt
      */
     static inline std::string rule_id(DWORD process_id)
     {
-        return gen_rule_id(process_id, false, 0u);
+        return gen_rule_id(process_id, false, 0U);
     }
 
     /**

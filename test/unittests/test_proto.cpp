@@ -1713,7 +1713,7 @@ TEST_F(ProtoUnitTest, TlsCryptV2SniHintSelectsContextOnEveryKey)
     probe.known = {"acme"};
     int ret = test_retry(N_RETRIES, {.tls_crypt_v2_key_fn = "tls-crypt-v2-client-with-serverkey.key", .sni_probe = &probe, .sni_hint = "acme", .iterations = SNI_HINT_ITER});
     EXPECT_EQ(ret, 0);
-    EXPECT_GE(probe.asked.size(), 2u);
+    EXPECT_GE(probe.asked.size(), 2U);
     EXPECT_THAT(probe.asked, testing::Each(testing::Field(&SNI::Hint::name, testing::Eq("acme"))));
 }
 
@@ -1725,7 +1725,7 @@ TEST_F(ProtoUnitTest, TlsCryptV2SniHintVarsReachHandler)
     const std::map<std::string, std::string> vars = {{"uid", "u1"}, {"did", "d1"}};
     const int ret = test_retry(N_RETRIES, {.tls_crypt_v2_key_fn = "tls-crypt-v2-client-with-serverkey.key", .sni_probe = &probe, .sni_hint = "acme", .sni_vars = vars, .iterations = SNI_HINT_ITER});
     EXPECT_EQ(ret, 0);
-    EXPECT_GE(probe.asked.size(), 2u);
+    EXPECT_GE(probe.asked.size(), 2U);
     EXPECT_THAT(probe.asked, testing::Each(testing::Field(&SNI::Hint::vars, testing::Eq(vars))));
 }
 
@@ -1736,7 +1736,7 @@ TEST_F(ProtoUnitTest, TlsCryptV2SniHintOutranksClientSni)
     probe.known = {"acme", "other"};
     int ret = test_retry(N_RETRIES, {.tls_crypt_v2_key_fn = "tls-crypt-v2-client-with-serverkey.key", .sni_probe = &probe, .sni_hint = "acme", .client_sni = "other", .iterations = SNI_HINT_ITER});
     EXPECT_EQ(ret, 0);
-    EXPECT_GE(probe.asked.size(), 2u);
+    EXPECT_GE(probe.asked.size(), 2U);
     EXPECT_THAT(probe.asked, testing::Each(testing::Field(&SNI::Hint::name, testing::Eq("acme"))));
 }
 
@@ -1748,7 +1748,7 @@ TEST_F(ProtoUnitTest, TlsCryptV2UnknownSniHintIgnoresClientSni)
     probe.known = {"acme"};
     int ret = test_retry(N_RETRIES, {.tls_crypt_v2_key_fn = "tls-crypt-v2-client-with-serverkey.key", .sni_probe = &probe, .sni_hint = "nope", .client_sni = "acme", .iterations = SNI_HINT_ITER});
     EXPECT_EQ(ret, 0);
-    EXPECT_GE(probe.asked.size(), 2u);
+    EXPECT_GE(probe.asked.size(), 2U);
     EXPECT_THAT(probe.asked, testing::Each(testing::Field(&SNI::Hint::name, testing::Eq("nope"))));
 }
 
@@ -1759,7 +1759,7 @@ TEST_F(ProtoUnitTest, TlsCryptV2WithoutSniHintUsesClientSni)
     probe.known = {"acme"};
     int ret = test_retry(N_RETRIES, {.tls_crypt_v2_key_fn = "tls-crypt-v2-client-with-serverkey.key", .sni_probe = &probe, .client_sni = "acme", .iterations = SNI_HINT_ITER});
     EXPECT_EQ(ret, 0);
-    EXPECT_GE(probe.asked.size(), 2u);
+    EXPECT_GE(probe.asked.size(), 2U);
     EXPECT_THAT(probe.asked, testing::Each(testing::Field(&SNI::Hint::name, testing::Eq("acme"))));
     EXPECT_THAT(probe.asked, testing::Each(testing::Field(&SNI::Hint::vars, testing::IsEmpty())));
 }
@@ -1771,7 +1771,7 @@ TEST_F(ProtoUnitTest, TlsAuthClientSniSelectsContext)
     probe.known = {"acme"};
     int ret = test_retry(N_RETRIES, {.tls_crypt_v2_key_fn = "tls-crypt-v2-client-with-serverkey.key", .use_tls_auth_with_tls_crypt_v2 = true, .client_tls_auth_only = true, .sni_probe = &probe, .client_sni = "acme", .iterations = SNI_HINT_ITER});
     EXPECT_EQ(ret, 0);
-    EXPECT_GE(probe.asked.size(), 2u);
+    EXPECT_GE(probe.asked.size(), 2U);
     EXPECT_THAT(probe.asked, testing::Each(testing::Field(&SNI::Hint::name, testing::Eq("acme"))));
 }
 
@@ -1805,7 +1805,7 @@ TEST_F(ProtoUnitTest, TlsCryptV2SniHintSelectsWithoutSelectBySni)
     probe.by_sni = false;
     int ret = test_retry(N_RETRIES, {.tls_crypt_v2_key_fn = "tls-crypt-v2-client-with-serverkey.key", .sni_probe = &probe, .sni_hint = "acme", .client_sni = "other", .iterations = SNI_HINT_ITER});
     EXPECT_EQ(ret, 0);
-    EXPECT_GE(probe.asked.size(), 2u);
+    EXPECT_GE(probe.asked.size(), 2U);
     EXPECT_THAT(probe.asked, testing::Each(testing::Field(&SNI::Hint::name, testing::Eq("acme"))));
 }
 #endif
@@ -1858,7 +1858,7 @@ class TlsCryptV2WkcUnwrapTest : public testing::Test
         // directly here: (opcode << OPCODE_SHIFT[=3]) | key_id. Any opcode other
         // than CONTROL_HARD_RESET_CLIENT_V3 (10) selects the attacker-controlled
         // wkc_len branch being exercised.
-        buf.data()[0] = static_cast<unsigned char>(11u << 3);
+        buf.data()[0] = static_cast<unsigned char>(11U << 3);
         const uint16_t net_wkc_len = htons(wkc_len);
         std::memcpy(buf.data() + size - sizeof(net_wkc_len), &net_wkc_len, sizeof(net_wkc_len));
         return buf;
@@ -1942,7 +1942,7 @@ TEST_F(TlsCryptV2WkcUnwrapTest, StripRejectsWkcLenLargerThanPacket)
 {
     BufferAllocated buf = make_wkc_v1_packet(400, 60000);
     EXPECT_FALSE(ProtoContext::KeyContext::strip_resent_wkc(buf, *pcfg));
-    EXPECT_EQ(buf.size(), 400u);
+    EXPECT_EQ(buf.size(), 400U);
 }
 
 // a WKc too small to even hold the client key it is supposed to wrap
@@ -1950,7 +1950,7 @@ TEST_F(TlsCryptV2WkcUnwrapTest, StripRejectsWkcLenSmallerThanClientKey)
 {
     BufferAllocated buf = make_wkc_v1_packet(400, min_wkc_len() - 1);
     EXPECT_FALSE(ProtoContext::KeyContext::strip_resent_wkc(buf, *pcfg));
-    EXPECT_EQ(buf.size(), 400u);
+    EXPECT_EQ(buf.size(), 400U);
 }
 
 // one byte more than the packet can spare: trimming it would leave less than a
@@ -1959,7 +1959,7 @@ TEST_F(TlsCryptV2WkcUnwrapTest, StripRejectsWkcLeavingNoTlsCryptFrame)
 {
     BufferAllocated buf = make_wkc_v1_packet(400, static_cast<uint16_t>(400 - frame_size() + 1));
     EXPECT_FALSE(ProtoContext::KeyContext::strip_resent_wkc(buf, *pcfg));
-    EXPECT_EQ(buf.size(), 400u);
+    EXPECT_EQ(buf.size(), 400U);
 }
 
 // too short to hold a frame plus the trailing length field at all; the length
@@ -1984,7 +1984,7 @@ TEST_F(TlsCryptV2WkcUnwrapTest, StripAccountsForServerKeyId)
 
     BufferAllocated ok = make_wkc_v1_packet(400, min_wkc_len());
     EXPECT_TRUE(ProtoContext::KeyContext::strip_resent_wkc(ok, *pcfg));
-    EXPECT_EQ(ok.size(), 400u - min_wkc_len());
+    EXPECT_EQ(ok.size(), 400U - min_wkc_len());
 }
 #endif
 

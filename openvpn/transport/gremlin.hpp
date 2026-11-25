@@ -209,7 +209,7 @@ class SendRecvQueue
             return;
         const size_t payload_start = opcode_offset + 1;
         const size_t idx = payload_start + ri.randrange(buf.size() - payload_start);
-        buf.data()[idx] ^= 1u << ri.randrange(8);
+        buf.data()[idx] ^= 1U << ri.randrange(8);
     }
 
     size_t send_size() const

@@ -81,8 +81,8 @@ TEST(ProbeRank, EmptyAndSingle)
     EXPECT_TRUE(ProbeRank::rank({}, const_rng(0)).empty());
 
     auto one = ProbeRank::rank({mk_result(0, "10.0.0.1", 1194, 20, 1)}, const_rng(0));
-    ASSERT_EQ(one.size(), 1u);
-    EXPECT_EQ(one[0].remote_index, 0u);
+    ASSERT_EQ(one.size(), 1U);
+    EXPECT_EQ(one[0].remote_index, 0U);
 }
 
 TEST(ProbeRank, PriorityIsPrimaryEvenOverHugeRtt)
@@ -94,9 +94,9 @@ TEST(ProbeRank, PriorityIsPrimaryEvenOverHugeRtt)
                                  mk_result(1, "10.0.0.2", 1194, 500, /*prio*/ 1),
                              },
                              const_rng(0));
-    ASSERT_EQ(w.size(), 2u);
-    EXPECT_EQ(w[0].remote_index, 1u); // priority 1
-    EXPECT_EQ(w[1].remote_index, 0u); // priority 9
+    ASSERT_EQ(w.size(), 2U);
+    EXPECT_EQ(w[0].remote_index, 1U); // priority 1
+    EXPECT_EQ(w[1].remote_index, 0U); // priority 9
 }
 
 TEST(ProbeRank, WithinPriorityRttOrders)
@@ -107,9 +107,9 @@ TEST(ProbeRank, WithinPriorityRttOrders)
                                  mk_result(1, "10.0.0.2", 1194, 10, /*prio*/ 1),
                              },
                              const_rng(0));
-    ASSERT_EQ(w.size(), 2u);
-    EXPECT_EQ(w[0].remote_index, 1u); // 10ms
-    EXPECT_EQ(w[1].remote_index, 0u); // 200ms
+    ASSERT_EQ(w.size(), 2U);
+    EXPECT_EQ(w[0].remote_index, 1U); // 10ms
+    EXPECT_EQ(w[1].remote_index, 0U); // 200ms
 }
 
 TEST(ProbeRank, WeightedRandomAmongCandidates)
@@ -123,14 +123,14 @@ TEST(ProbeRank, WeightedRandomAmongCandidates)
     };
     // rng=50 -> cumulative weight passes 50 at remote1 (weight 90) -> remote1 first
     auto hi = ProbeRank::rank(results, const_rng(50));
-    ASSERT_EQ(hi.size(), 2u);
-    EXPECT_EQ(hi[0].remote_index, 1u);
-    EXPECT_EQ(hi[1].remote_index, 0u);
+    ASSERT_EQ(hi.size(), 2U);
+    EXPECT_EQ(hi[0].remote_index, 1U);
+    EXPECT_EQ(hi[1].remote_index, 0U);
     // rng=5 -> cumulative weight passes 5 at remote0 (weight 10) -> remote0 first
     auto lo = ProbeRank::rank(results, const_rng(5));
-    ASSERT_EQ(lo.size(), 2u);
-    EXPECT_EQ(lo[0].remote_index, 0u);
-    EXPECT_EQ(lo[1].remote_index, 1u);
+    ASSERT_EQ(lo.size(), 2U);
+    EXPECT_EQ(lo[0].remote_index, 0U);
+    EXPECT_EQ(lo[1].remote_index, 1U);
 }
 
 TEST(ProbeRank, AWeightedPickLeavesTheRestInRttOrder)
@@ -145,10 +145,10 @@ TEST(ProbeRank, AWeightedPickLeavesTheRestInRttOrder)
         mk_result(2, "10.0.0.3", 1194, 14, /*prio*/ 1, /*weight*/ 5, /*mld*/ 10),
     };
     const auto w = ProbeRank::rank(results, const_rng(0));
-    ASSERT_EQ(w.size(), 3u);
-    EXPECT_EQ(w[0].remote_index, 2u); // holds every unit of weight
-    EXPECT_EQ(w[1].remote_index, 0u); // 10ms, still ahead of
-    EXPECT_EQ(w[2].remote_index, 1u); // 12ms
+    ASSERT_EQ(w.size(), 3U);
+    EXPECT_EQ(w[0].remote_index, 2U); // holds every unit of weight
+    EXPECT_EQ(w[1].remote_index, 0U); // 10ms, still ahead of
+    EXPECT_EQ(w[2].remote_index, 1U); // 12ms
 }
 
 TEST(ProbeRank, TheFastestAnnouncesTheBandForEveryone)
@@ -162,9 +162,9 @@ TEST(ProbeRank, TheFastestAnnouncesTheBandForEveryone)
                                  mk_result(1, "10.0.0.2", 1194, 15, /*prio*/ 1, /*weight*/ 99, /*mld*/ 100),
                              },
                              const_rng(50));
-    ASSERT_EQ(w.size(), 2u);
-    EXPECT_EQ(w[0].remote_index, 0u); // out of A's band, so weight never applies
-    EXPECT_EQ(w[1].remote_index, 1u);
+    ASSERT_EQ(w.size(), 2U);
+    EXPECT_EQ(w[0].remote_index, 0U); // out of A's band, so weight never applies
+    EXPECT_EQ(w[1].remote_index, 1U);
 }
 
 TEST(ProbeRank, TiedFastestContributeTheirSmallestBand)
@@ -187,8 +187,8 @@ TEST(ProbeRank, TiedFastestContributeTheirSmallestBand)
     for (const bool a_first : {true, false})
     {
         auto w = rank_both_ways(a_first);
-        ASSERT_EQ(w.size(), 3u);
-        EXPECT_EQ(w[2].remote_index, 2u) << "C must stay a non-candidate, a_first=" << a_first;
+        ASSERT_EQ(w.size(), 3U);
+        EXPECT_EQ(w[2].remote_index, 2U) << "C must stay a non-candidate, a_first=" << a_first;
     }
 }
 
@@ -203,12 +203,12 @@ TEST(ProbeRank, ClientMarginIsAuthoritative)
         mk_result(1, "10.0.0.2", 1194, 50, /*prio*/ 1, /*weight*/ 99, /*mld*/ 10),
     };
     auto def = ProbeRank::rank(results, ProbeRank::Config{/*client_margin_ms=*/std::nullopt}, const_rng(50));
-    ASSERT_EQ(def.size(), 2u);
-    EXPECT_EQ(def[0].remote_index, 0u); // B out of band under the advertised 10ms
+    ASSERT_EQ(def.size(), 2U);
+    EXPECT_EQ(def[0].remote_index, 0U); // B out of band under the advertised 10ms
 
     auto wide = ProbeRank::rank(results, ProbeRank::Config{/*client_margin_ms=*/100}, const_rng(50));
-    ASSERT_EQ(wide.size(), 2u);
-    EXPECT_EQ(wide[0].remote_index, 1u); // B now a candidate, weighted to the front
+    ASSERT_EQ(wide.size(), 2U);
+    EXPECT_EQ(wide[0].remote_index, 1U); // B now a candidate, weighted to the front
 }
 
 TEST(ProbeRank, AdvertisedZeroMarginAdmitsOnlyTheFastest)
@@ -220,8 +220,8 @@ TEST(ProbeRank, AdvertisedZeroMarginAdmitsOnlyTheFastest)
                                       mk_result(1, "10.0.0.2", 1194, 12, /*prio*/ 1, /*weight*/ 99, /*mld*/ 0),
                                   },
                                   const_rng(50));
-    ASSERT_EQ(strict.size(), 2u);
-    EXPECT_EQ(strict[0].remote_index, 0u);
+    ASSERT_EQ(strict.size(), 2U);
+    EXPECT_EQ(strict[0].remote_index, 0U);
 
     // ... while the same pair advertising a 10ms band makes B a candidate, and
     // its weight (99 of 99) wins the weighted-random step.
@@ -230,8 +230,8 @@ TEST(ProbeRank, AdvertisedZeroMarginAdmitsOnlyTheFastest)
                                       mk_result(1, "10.0.0.2", 1194, 12, /*prio*/ 1, /*weight*/ 99, /*mld*/ 10),
                                   },
                                   const_rng(50));
-    ASSERT_EQ(banded.size(), 2u);
-    EXPECT_EQ(banded[0].remote_index, 1u);
+    ASSERT_EQ(banded.size(), 2U);
+    EXPECT_EQ(banded[0].remote_index, 1U);
 }
 
 TEST(ProbeRank, ZeroMarginKeepsTheFastestACandidate)
@@ -245,8 +245,8 @@ TEST(ProbeRank, ZeroMarginKeepsTheFastestACandidate)
                                  mk_result(1, "10.0.0.2", 1194, 100, /*prio*/ 1, /*weight*/ 0, /*mld*/ 100),
                              },
                              const_rng(0));
-    ASSERT_EQ(w.size(), 2u);
-    EXPECT_EQ(w[0].remote_index, 0u);
+    ASSERT_EQ(w.size(), 2U);
+    EXPECT_EQ(w[0].remote_index, 0U);
 }
 
 TEST(ProbeRank, ZeroMarginStillWeightsExactTies)
@@ -258,8 +258,8 @@ TEST(ProbeRank, ZeroMarginStillWeightsExactTies)
                                  mk_result(1, "10.0.0.2", 1194, 20, /*prio*/ 1, /*weight*/ 1000, /*mld*/ 0),
                              },
                              const_rng(500)); // lands in the weight-1000 slice
-    ASSERT_EQ(w.size(), 2u);
-    EXPECT_EQ(w[0].remote_index, 1u);
+    ASSERT_EQ(w.size(), 2U);
+    EXPECT_EQ(w[0].remote_index, 1U);
 }
 
 TEST(ProbeRank, MarginBoundaryIsInclusive)
@@ -271,8 +271,8 @@ TEST(ProbeRank, MarginBoundaryIsInclusive)
                                  mk_result(1, "10.0.0.2", 1194, 30, /*prio*/ 1, /*weight*/ 1000, /*mld*/ 10),
                              },
                              const_rng(500));
-    ASSERT_EQ(w.size(), 2u);
-    EXPECT_EQ(w[0].remote_index, 1u); // 10ms behind, in band, wins on weight
+    ASSERT_EQ(w.size(), 2U);
+    EXPECT_EQ(w[0].remote_index, 1U); // 10ms behind, in band, wins on weight
 }
 
 TEST(ProbeRank, RemoteIsRepresentedByItsLowestPriorityAddress)
@@ -287,10 +287,10 @@ TEST(ProbeRank, RemoteIsRepresentedByItsLowestPriorityAddress)
                                  mk_result(1, "10.0.1.1", 1194, 20, /*prio*/ 10),
                              },
                              const_rng(0));
-    ASSERT_EQ(w.size(), 2u);
-    EXPECT_EQ(w[0].remote_index, 0u);
+    ASSERT_EQ(w.size(), 2U);
+    EXPECT_EQ(w[0].remote_index, 0U);
     EXPECT_EQ(w[0].addr.to_string(), "10.0.0.1"); // priority 0 wins over 10ms
-    EXPECT_EQ(w[1].remote_index, 1u);
+    EXPECT_EQ(w[1].remote_index, 1U);
 }
 
 TEST(ProbeRank, KeepsBestAddressPerRemote)
@@ -302,9 +302,9 @@ TEST(ProbeRank, KeepsBestAddressPerRemote)
                                  mk_result(1, "10.0.0.2", 1194, 40, 1),
                              },
                              const_rng(0));
-    ASSERT_EQ(w.size(), 2u);
+    ASSERT_EQ(w.size(), 2U);
     // remote 0 wins (10ms), and its chosen address is the faster one
-    EXPECT_EQ(w[0].remote_index, 0u);
+    EXPECT_EQ(w[0].remote_index, 0U);
     EXPECT_EQ(w[0].addr.to_string(), "10.0.0.9");
 }
 
@@ -340,7 +340,7 @@ TEST(RemoteListReorder, WinnerLeadsWithItsWinningAddressFirst)
     // probe ranked remote 2 first (via its second address 10.0.0.30), then
     // remote 0; remote 1 did not respond
     RemoteList::Ptr rl = make_three_remote_list();
-    ASSERT_EQ(rl->size(), 3u);
+    ASSERT_EQ(rl->size(), 3U);
     const std::vector<std::pair<size_t, std::vector<IP::Addr>>> ranking{
         {2, {IP::Addr::from_string("10.0.0.30")}},
         {0, {IP::Addr::from_string("10.0.0.1")}},
@@ -368,7 +368,7 @@ TEST(RemoteListReorder, AnAddressTheRankingDoesNotNameFollows)
 TEST(RemoteListReorder, SecondRankedThenTheNonresponder)
 {
     RemoteList::Ptr rl = make_three_remote_list();
-    ASSERT_EQ(rl->size(), 3u);
+    ASSERT_EQ(rl->size(), 3U);
     const std::vector<std::pair<size_t, std::vector<IP::Addr>>> ranking{
         {2, {IP::Addr::from_string("10.0.0.30")}},
         {0, {IP::Addr::from_string("10.0.0.1")}},
@@ -403,7 +403,7 @@ TEST(RemoteListReorder, ItemAddressesKeepAllEntries)
     rl->reorder_for_probe(ranking);
 
     EXPECT_EQ(rl->get_item(0)->server_port, "3333");
-    EXPECT_EQ(rl->get_item(0)->res_addr_list->size(), 2u);
+    EXPECT_EQ(rl->get_item(0)->res_addr_list->size(), 2U);
 }
 
 TEST(RemoteListReorder, ItemAddressesFollowTheRankedOrder)
@@ -428,12 +428,12 @@ TEST(ProbeRank, ToReorderOrdersARemoteAddressesByRtt)
         mk_result(0, "10.0.0.3", 1194, 40, /*prio*/ 1),
     };
     const auto winners = ProbeRank::rank(results, const_rng(0));
-    ASSERT_EQ(winners.size(), 1u);
+    ASSERT_EQ(winners.size(), 1U);
     EXPECT_EQ(winners[0].addr.to_string(), "10.0.0.2"); // ranked by its best
 
     const auto reorder = ProbeRank::to_reorder(winners, results);
-    ASSERT_EQ(reorder.size(), 1u);
-    ASSERT_EQ(reorder[0].second.size(), 3u);
+    ASSERT_EQ(reorder.size(), 1U);
+    ASSERT_EQ(reorder[0].second.size(), 3U);
     EXPECT_EQ(reorder[0].second[0].to_string(), "10.0.0.2"); // 25ms
     EXPECT_EQ(reorder[0].second[1].to_string(), "10.0.0.3"); // 40ms
     EXPECT_EQ(reorder[0].second[2].to_string(), "10.0.0.1"); // 90ms
@@ -443,7 +443,7 @@ TEST(RemoteListReorder, EmptyRankingIsNoop)
 {
     RemoteList::Ptr rl = make_three_remote_list();
     rl->reorder_for_probe({});
-    ASSERT_EQ(rl->size(), 3u);
+    ASSERT_EQ(rl->size(), 3U);
     EXPECT_EQ(rl->get_item(0)->server_port, "1111");
     EXPECT_EQ(rl->get_item(1)->server_port, "2222");
     EXPECT_EQ(rl->get_item(2)->server_port, "3333");

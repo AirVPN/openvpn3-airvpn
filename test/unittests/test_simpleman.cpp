@@ -299,8 +299,8 @@ TEST(SimpleManSend, KeepaliveOverrideAppliesConfiguredValues)
     unsigned int ping = 999, timeout = 999;
     inst.keepalive_override(ping, timeout);
 
-    ASSERT_EQ(ping, 5u);
-    ASSERT_EQ(timeout, 20u);
+    ASSERT_EQ(ping, 5U);
+    ASSERT_EQ(timeout, 20U);
 }
 
 TEST(SimpleManSend, DisconnectUserForwardsHaltMessageToSession)
@@ -333,6 +333,6 @@ TEST(SimpleManSend, InstanceNameAndIdAreStable)
     FakeManRecv recv;
     SimpleMan::ManSend inst(&recv, make_config(), 42, inst_routes.lease(&recv));
 
-    ASSERT_EQ(inst.instance_id(), 42u);
+    ASSERT_EQ(inst.instance_id(), 42U);
     ASSERT_EQ(inst.instance_name(), "CLI_42");
 }

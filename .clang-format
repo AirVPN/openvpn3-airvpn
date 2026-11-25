@@ -12,3 +12,8 @@ BraceWrapping:
   AfterNamespace: false
   AfterCaseLabel: true
   BeforeLambdaBody: true
+NumericLiteralCase:
+  ExponentLetter: Lower
+  HexDigit: Leave
+  Prefix: Lower
+  Suffix: Upper

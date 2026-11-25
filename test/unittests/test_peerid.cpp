@@ -51,7 +51,7 @@ TEST(PeerIdTable, IdsStartAtZeroAndAscend)
     ASSERT_EQ(t.acquire(10).value(), 0);
     ASSERT_EQ(t.acquire(11).value(), 1);
     ASSERT_EQ(t.acquire(12).value(), 2);
-    ASSERT_EQ(t.in_use(), 3u);
+    ASSERT_EQ(t.in_use(), 3U);
 }
 
 // The whole point of the slot table: ending a session returns its id. A
@@ -66,9 +66,9 @@ TEST(PeerIdTable, ReleasedIdsComeBack)
     ASSERT_FALSE(t.acquire(13).has_value());
 
     t.release(1);
-    ASSERT_EQ(t.in_use(), 2u);
+    ASSERT_EQ(t.in_use(), 2U);
     ASSERT_EQ(t.acquire(14).value(), 1);
-    ASSERT_EQ(t.in_use(), 3u);
+    ASSERT_EQ(t.in_use(), 3U);
 }
 
 // Lowest free slot, matching v2's multi_assign_peer_id() linear scan, not
@@ -92,7 +92,7 @@ TEST(PeerIdTable, ExhaustionIsReportedNotWrapped)
     ASSERT_TRUE(t.acquire(2).has_value());
     ASSERT_FALSE(t.acquire(3).has_value());
     // Still refused after a failed attempt; nothing was consumed by it.
-    ASSERT_EQ(t.in_use(), 2u);
+    ASSERT_EQ(t.in_use(), 2U);
     ASSERT_FALSE(t.acquire(4).has_value());
 }
 
@@ -141,7 +141,7 @@ TEST(PeerIdTable, UpdateRepointsWithoutReallocating)
     const int id = t.acquire(100).value();
     t.update(id, 200);
     ASSERT_EQ(*t.find(id), 200);
-    ASSERT_EQ(t.in_use(), 1u);
+    ASSERT_EQ(t.in_use(), 1U);
     // A fresh acquire must not collide with the still-held id.
     ASSERT_NE(t.acquire(300).value(), id);
 }
@@ -156,13 +156,13 @@ TEST(PeerIdTable, UpdateAndReleaseIgnoreIdsThatWereNeverIssued)
     ASSERT_NO_THROW(t.release(999));
     ASSERT_NO_THROW(t.update(-1, 5));
     ASSERT_NO_THROW(t.update(999, 5));
-    ASSERT_EQ(t.in_use(), 0u);
+    ASSERT_EQ(t.in_use(), 0U);
 
     // Double release of a real id must not corrupt the count either.
     const int id = t.acquire(7).value();
     t.release(id);
     t.release(id);
-    ASSERT_EQ(t.in_use(), 0u);
+    ASSERT_EQ(t.in_use(), 0U);
     ASSERT_EQ(t.acquire(8).value(), id);
 }
 
@@ -172,7 +172,7 @@ TEST(PeerIdTable, ClearReleasesEverything)
     t.acquire(1);
     t.acquire(2);
     t.clear();
-    ASSERT_EQ(t.in_use(), 0u);
+    ASSERT_EQ(t.in_use(), 0U);
     ASSERT_EQ(t.find(0), nullptr);
     ASSERT_EQ(t.acquire(9).value(), 0);
 }
@@ -182,7 +182,7 @@ TEST(PeerIdTable, ClearReleasesEverything)
 TEST(PeerIdTable, ZeroCapacityIssuesNothing)
 {
     PeerId::Table<int> t(opaque(0));
-    ASSERT_EQ(t.max_supported_slots(), 0u);
+    ASSERT_EQ(t.max_supported_slots(), 0U);
     ASSERT_FALSE(t.acquire(1).has_value());
     ASSERT_EQ(t.find(0), nullptr);
 }

@@ -51,7 +51,7 @@ TEST(ClientAddrInfo, V4SlabHasMappedPrefixAndCorrectSize)
 
     size_t slab_size = 0;
     const unsigned char *slab = info.get_abstract_cli_addrport(slab_size);
-    ASSERT_EQ(slab_size, 18u); // 16-byte v4-mapped v6 address + 2-byte port
+    ASSERT_EQ(slab_size, 18U); // 16-byte v4-mapped v6 address + 2-byte port
 
     // Bytes 0-9 are the IPv4-mapped-IPv6 zero prefix.
     for (size_t i = 0; i < 10; ++i)
@@ -79,7 +79,7 @@ TEST(ClientAddrInfo, V6SlabHoldsFullAddressAndPort)
 
     size_t slab_size = 0;
     const unsigned char *slab = info.get_abstract_cli_addrport(slab_size);
-    ASSERT_EQ(slab_size, 18u);
+    ASSERT_EQ(slab_size, 18U);
 
     // 2001:0db8:0000:0000:0000:0000:0000:0001
     const unsigned char expected[16] = {
@@ -175,7 +175,7 @@ BufferAllocated make_data_v2_packet(const std::uint32_t peer_id)
 {
     BufferAllocated buf(4, BufAllocFlags::NO_FLAGS);
     buf.inc_size(4);
-    const std::uint32_t op32 = htonl((9u << 27) | (peer_id & 0x00FFFFFF));
+    const std::uint32_t op32 = htonl((9U << 27) | (peer_id & 0x00FFFFFF));
     std::memcpy(buf.data(), &op32, sizeof(op32));
     return buf;
 }
@@ -213,7 +213,7 @@ TEST(ExtractPeerIdHint, ReturnsNulloptForATruncatedHeader)
 {
     BufferAllocated buf(3, BufAllocFlags::NO_FLAGS);
     buf.inc_size(3);
-    buf.data()[0] = static_cast<unsigned char>(9u << 3);
+    buf.data()[0] = static_cast<unsigned char>(9U << 3);
 
     ASSERT_FALSE(extract_peer_id_hint(buf).has_value());
 }

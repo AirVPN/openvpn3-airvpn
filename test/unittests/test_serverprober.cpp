@@ -261,9 +261,9 @@ TEST(ServerProber, PlaintextProbeRoundtrip)
     io_ctx.run();
 
     ASSERT_TRUE(cb.done);
-    ASSERT_EQ(cb.results.size(), 1u);
+    ASSERT_EQ(cb.results.size(), 1U);
     const ServerProber::Result &r = cb.results[0];
-    EXPECT_EQ(r.remote_index, 0u);
+    EXPECT_EQ(r.remote_index, 0U);
     EXPECT_EQ(r.addr.to_string(), "127.0.0.1");
     EXPECT_EQ(r.port, port);
     EXPECT_EQ(r.reply.priority, FakeProbeServer::REPLY_PRIORITY);
@@ -304,7 +304,7 @@ TEST(ServerProber, ReplyWithWrongRequestIdIsIgnored)
     io_ctx.run();
 
     ASSERT_TRUE(cb.done);
-    EXPECT_EQ(cb.results.size(), 0u);
+    EXPECT_EQ(cb.results.size(), 0U);
 
     server.stop();
 }
@@ -334,7 +334,7 @@ TEST(ServerProber, NoReplyTimesOutEmpty)
     io_ctx.run();
 
     ASSERT_TRUE(cb.done);
-    EXPECT_EQ(cb.results.size(), 0u);
+    EXPECT_EQ(cb.results.size(), 0U);
 }
 
 // Nothing resolved -> the callback still fires (immediately), with no results.
@@ -361,7 +361,7 @@ TEST(ServerProber, EmptyRemoteListCompletes)
     io_ctx.run();
 
     ASSERT_TRUE(cb.done);
-    EXPECT_EQ(cb.results.size(), 0u);
+    EXPECT_EQ(cb.results.size(), 0U);
 }
 
 namespace {
@@ -451,7 +451,7 @@ TEST(ServerProber, TruncatedReplyIsDropped)
     io_ctx.run(); // must not propagate an exception
 
     ASSERT_TRUE(cb.done);
-    EXPECT_EQ(cb.results.size(), 0u);
+    EXPECT_EQ(cb.results.size(), 0U);
 
     server.stop();
 }
@@ -477,15 +477,15 @@ TEST(ServerProber, ElapsedResolvesBelowTheSystemTick)
     }
 
     const Time::Duration elapsed = ServerProber::elapsed_since(start);
-    EXPECT_GT(elapsed.to_binary_ms(), 0u) << "probe clock cannot resolve a 3 ms interval";
-    EXPECT_LT(elapsed.to_milliseconds(), 1000u) << "implausible for a 3 ms busy-wait";
+    EXPECT_GT(elapsed.to_binary_ms(), 0U) << "probe clock cannot resolve a 3 ms interval";
+    EXPECT_LT(elapsed.to_milliseconds(), 1000U) << "implausible for a 3 ms busy-wait";
 }
 
 TEST(ServerProber, ElapsedIsMonotonicAndStartsAtZero)
 {
     const auto origin = std::chrono::steady_clock::now();
     const Time::Duration immediate = ServerProber::elapsed_since(origin);
-    EXPECT_LT(immediate.to_milliseconds(), 100u);
+    EXPECT_LT(immediate.to_milliseconds(), 100U);
 
     Time::Duration prev = immediate;
     for (int i = 0; i < 50; ++i)
@@ -538,8 +538,8 @@ TEST(ProbeTargets, FewAddressesAreAllProbed)
 {
     // 10 remotes x 3 = 30 addresses, under the ceiling: every one is probed.
     const auto sel = ServerProber::select_first_wave(make_grid(10, 3));
-    EXPECT_EQ(sel.size(), 30u);
-    EXPECT_EQ(distinct_remotes(sel), 10u);
+    EXPECT_EQ(sel.size(), 30U);
+    EXPECT_EQ(distinct_remotes(sel), 10U);
 }
 
 TEST(ProbeTargets, ExactlyTheCeilingIsStillAllProbed)
@@ -547,21 +547,21 @@ TEST(ProbeTargets, ExactlyTheCeilingIsStillAllProbed)
     // The threshold is inclusive: 32 addresses are all probed, 33 are not.
     const auto exactly = ServerProber::select_first_wave(make_grid(16, 2));
     EXPECT_EQ(exactly.size(), ServerProber::max_probes_per_wave);
-    EXPECT_EQ(distinct_remotes(exactly), 16u);
+    EXPECT_EQ(distinct_remotes(exactly), 16U);
 
     auto over = make_grid(16, 2);
     over.push_back({mk_target(16, "10.9.9.9")});
     const auto past = ServerProber::select_first_wave(over);
-    EXPECT_EQ(past.size(), 17u) << "one per remote once the ceiling is passed";
-    EXPECT_EQ(distinct_remotes(past), 17u);
+    EXPECT_EQ(past.size(), 17U) << "one per remote once the ceiling is passed";
+    EXPECT_EQ(distinct_remotes(past), 17U);
 }
 
 TEST(ProbeTargets, AboveTheCeilingOneProbePerRemote)
 {
     // 20 remotes x 4 = 80 addresses: one probe each, so 20 probes.
     const auto sel = ServerProber::select_first_wave(make_grid(20, 4));
-    EXPECT_EQ(sel.size(), 20u);
-    EXPECT_EQ(distinct_remotes(sel), 20u) << "every remote gets exactly one";
+    EXPECT_EQ(sel.size(), 20U);
+    EXPECT_EQ(distinct_remotes(sel), 20U) << "every remote gets exactly one";
 }
 
 TEST(ProbeTargets, NeverExceedsTheCeiling)
@@ -632,8 +632,8 @@ TEST(ProbeSecondWave, AddrsEqualIsNeverProbedAgain)
                                                       probed);
 
     ASSERT_FALSE(sel.empty());
-    EXPECT_EQ(distinct_remotes(sel), 1u);
-    EXPECT_EQ(sel.front().index, 1u);
+    EXPECT_EQ(distinct_remotes(sel), 1U);
+    EXPECT_EQ(sel.front().index, 1U);
 }
 
 TEST(ProbeSecondWave, ProbeMoreIsProbedWhateverItsRank)
@@ -647,8 +647,8 @@ TEST(ProbeSecondWave, ProbeMoreIsProbedWhateverItsRank)
                                                       {mk_reply(0, 0), mk_reply(1, oob::reply_flag_probe_more)},
                                                       probed);
 
-    ASSERT_EQ(sel.size(), 2u);
-    EXPECT_EQ(sel.front().index, 1u) << "probe_more outranks the leader here";
+    ASSERT_EQ(sel.size(), 2U);
+    EXPECT_EQ(sel.front().index, 1U) << "probe_more outranks the leader here";
 }
 
 TEST(ProbeSecondWave, TheUnflaggedGetWhatTheBudgetLeaves)
@@ -665,9 +665,9 @@ TEST(ProbeSecondWave, TheUnflaggedGetWhatTheBudgetLeaves)
     const auto sel = ServerProber::select_second_wave(grid, ranked, probed);
 
     ASSERT_EQ(sel.size(), ServerProber::max_probes_per_wave);
-    EXPECT_EQ(sel.front().index, 39u);
-    EXPECT_EQ(sel[1].index, 0u) << "then the best ranked of the rest";
-    EXPECT_EQ(sel.back().index, 30u) << "and the budget stops there";
+    EXPECT_EQ(sel.front().index, 39U);
+    EXPECT_EQ(sel[1].index, 0U) << "then the best ranked of the rest";
+    EXPECT_EQ(sel.back().index, 30U) << "and the budget stops there";
 }
 
 TEST(ProbeSecondWave, ASilentRemoteIsNotProbedAgain)
@@ -679,8 +679,8 @@ TEST(ProbeSecondWave, ASilentRemoteIsNotProbedAgain)
     const auto sel = ServerProber::select_second_wave(grid, {mk_reply(0, 0)}, probed);
 
     ASSERT_FALSE(sel.empty());
-    EXPECT_EQ(distinct_remotes(sel), 1u);
-    EXPECT_EQ(sel.front().index, 0u);
+    EXPECT_EQ(distinct_remotes(sel), 1U);
+    EXPECT_EQ(sel.front().index, 0U);
 }
 
 TEST(ProbeSecondWave, ARemoteThatAnsweredTwiceIsTakenOnce)
@@ -689,7 +689,7 @@ TEST(ProbeSecondWave, ARemoteThatAnsweredTwiceIsTakenOnce)
     const auto probed = fronts_of(grid);
     const auto sel = ServerProber::select_second_wave(grid, {mk_reply(0, 0), mk_reply(0, 0)}, probed);
 
-    EXPECT_EQ(sel.size(), 2u) << "its two unprobed addresses, not those twice over";
+    EXPECT_EQ(sel.size(), 2U) << "its two unprobed addresses, not those twice over";
 }
 
 TEST(ProbeSecondWave, NothingUnprobedSelectsNothing)
@@ -740,7 +740,7 @@ TEST(ProbeFamilyRetry, AFamilyThatAnsweredNothingIsRetriedOnTheOther)
 
     const auto sel = ServerProber::select_family_retry(grid, {}, probed);
 
-    ASSERT_EQ(sel.size(), 3u);
+    ASSERT_EQ(sel.size(), 3U);
     for (size_t i = 0; i < 3; ++i)
     {
         EXPECT_EQ(sel[i].index, i);
@@ -766,8 +766,8 @@ TEST(ProbeFamilyRetry, OnlyTheRemotesOfTheDeadFamilyAreRetried)
 
     const auto sel = ServerProber::select_family_retry(grid, {mk_answer(0, "10.0.0.1")}, probed);
 
-    ASSERT_EQ(sel.size(), 1u);
-    EXPECT_EQ(sel.front().index, 1u);
+    ASSERT_EQ(sel.size(), 1U);
+    EXPECT_EQ(sel.front().index, 1U);
     EXPECT_TRUE(sel.front().ep.address().is_v4());
 }
 
@@ -789,8 +789,8 @@ TEST(ProbeFamilyRetry, ARemoteWithNoOtherFamilyIsLeftAlone)
 
     const auto sel = ServerProber::select_family_retry(grid, {}, probed);
 
-    ASSERT_EQ(sel.size(), 1u);
-    EXPECT_EQ(sel.front().index, 0u);
+    ASSERT_EQ(sel.size(), 1U);
+    EXPECT_EQ(sel.front().index, 0U);
 }
 
 TEST(ProbeFamilyRetry, AnAddressAlreadyProbedIsNotProbedAgain)
@@ -803,8 +803,8 @@ TEST(ProbeFamilyRetry, AnAddressAlreadyProbedIsNotProbedAgain)
 
     const auto sel = ServerProber::select_family_retry(grid, {mk_answer(0, "10.0.0.1")}, probed);
 
-    ASSERT_EQ(sel.size(), 1u);
-    EXPECT_EQ(sel.front().index, 1u);
+    ASSERT_EQ(sel.size(), 1U);
+    EXPECT_EQ(sel.front().index, 1U);
 }
 
 TEST(ProbeFamilyRetry, NeverExceedsTheCeiling)
@@ -839,13 +839,13 @@ TEST(ProbeNextWave, TheRetriesComeFirst)
 
     const auto wave = ServerProber::select_next_wave(c.grid, c.ranked, c.probed, 8);
 
-    ASSERT_EQ(wave.targets.size(), 3u);
-    EXPECT_EQ(wave.retries, 2u);
-    EXPECT_EQ(wave.targets[0].index, 0u) << "retried";
-    EXPECT_EQ(wave.targets[1].index, 1u) << "retried";
+    ASSERT_EQ(wave.targets.size(), 3U);
+    EXPECT_EQ(wave.retries, 2U);
+    EXPECT_EQ(wave.targets[0].index, 0U) << "retried";
+    EXPECT_EQ(wave.targets[1].index, 1U) << "retried";
     EXPECT_TRUE(wave.targets[0].ep.address().is_v4());
     EXPECT_TRUE(wave.targets[1].ep.address().is_v4());
-    EXPECT_EQ(wave.targets[2].index, 2u) << "probe_more, on what the retries left";
+    EXPECT_EQ(wave.targets[2].index, 2U) << "probe_more, on what the retries left";
 }
 
 TEST(ProbeNextWave, TheRetriesEatTheBudgetBeforeTheSecondOpinions)
@@ -856,10 +856,10 @@ TEST(ProbeNextWave, TheRetriesEatTheBudgetBeforeTheSecondOpinions)
 
     const auto wave = ServerProber::select_next_wave(c.grid, c.ranked, c.probed, 2);
 
-    ASSERT_EQ(wave.targets.size(), 2u);
-    EXPECT_EQ(wave.retries, 2u);
+    ASSERT_EQ(wave.targets.size(), 2U);
+    EXPECT_EQ(wave.retries, 2U);
     for (const auto &target : wave.targets)
-        EXPECT_NE(target.index, 2u);
+        EXPECT_NE(target.index, 2U);
 }
 
 TEST(ProbeNextWave, NeverExceedsTheCeiling)
@@ -886,7 +886,7 @@ TEST(ProbeNextWave, NothingToDoSelectsNothing)
     const auto wave = ServerProber::select_next_wave(grid, {}, probed);
 
     EXPECT_TRUE(wave.targets.empty());
-    EXPECT_EQ(wave.retries, 0u);
+    EXPECT_EQ(wave.retries, 0U);
 }
 
 // ---------------------------------------------------------------------------
@@ -981,8 +981,8 @@ TEST(ServerProber, ZeroSpacingSendsInline)
 {
     // Spacing off is the pre-pacing behaviour, and the path the pure tests use.
     const auto results = roundtrip_with_spacing(Time::Duration());
-    ASSERT_EQ(results.size(), 1u);
-    EXPECT_EQ(results[0].remote_index, 0u);
+    ASSERT_EQ(results.size(), 1U);
+    EXPECT_EQ(results[0].remote_index, 0U);
 }
 
 TEST(ServerProber, SingleTargetWaveIsNotDelayedBySpacing)
@@ -990,8 +990,8 @@ TEST(ServerProber, SingleTargetWaveIsNotDelayedBySpacing)
     // A spacing long enough to force the timer path, short enough to finish
     // well inside the 300 ms window.
     const auto results = roundtrip_with_spacing(Time::Duration::milliseconds(20));
-    ASSERT_EQ(results.size(), 1u);
-    EXPECT_EQ(results[0].remote_index, 0u);
+    ASSERT_EQ(results.size(), 1U);
+    EXPECT_EQ(results[0].remote_index, 0U);
 }
 
 TEST(ServerProber, StopBeforeTheWindowFiresNoCallback)
@@ -1135,7 +1135,7 @@ TEST(ProbeExchange, EachRemoteCarriesItsOwnAnnouncement)
                      {.priority = 0, .weight = 22, .max_latency_diff = 50},
                      {.priority = 3, .weight = 33, .max_latency_diff = 75}});
     const auto got = fx.run();
-    ASSERT_EQ(got.size(), 3u);
+    ASSERT_EQ(got.size(), 3U);
 
     EXPECT_EQ(got.at(0).reply.priority, 7);
     EXPECT_EQ(got.at(0).reply.weight, 11);
@@ -1155,21 +1155,21 @@ TEST(ProbeExchange, SilentAddressIsProbedButNotRecorded)
     ProbeFixture fx({{.priority = 1}, {.priority = 2}, {.priority = 3}}, {1});
     const auto got = fx.run();
 
-    ASSERT_EQ(got.size(), 2u) << "the silent server must not appear";
-    EXPECT_EQ(got.count(1), 0u);
+    ASSERT_EQ(got.size(), 2U) << "the silent server must not appear";
+    EXPECT_EQ(got.count(1), 0U);
     EXPECT_EQ(got.at(0).reply.priority, 1);
     EXPECT_EQ(got.at(2).reply.priority, 3);
 
-    EXPECT_EQ(fx.servers[1]->requests_received, 1u) << "it was probed, it just did not answer";
+    EXPECT_EQ(fx.servers[1]->requests_received, 1U) << "it was probed, it just did not answer";
 }
 
 TEST(ProbeExchange, EveryRemoteIsProbedExactlyOnce)
 {
     ProbeFixture fx({{}, {}, {}, {}});
     const auto got = fx.run();
-    EXPECT_EQ(got.size(), 4u);
+    EXPECT_EQ(got.size(), 4U);
     for (size_t i = 0; i < fx.servers.size(); ++i)
-        EXPECT_EQ(fx.servers[i]->requests_received, 1u) << "server " << i;
+        EXPECT_EQ(fx.servers[i]->requests_received, 1U) << "server " << i;
 }
 
 TEST(ProbeExchange, AnnouncedConnectLifetimeSurvivesTheWire)
@@ -1179,7 +1179,7 @@ TEST(ProbeExchange, AnnouncedConnectLifetimeSurvivesTheWire)
     const std::vector<FakeProbeServer::Reply> replies{{.connect_lifetime = 1234}};
     ProbeFixture fx(replies);
     const auto got = fx.run();
-    ASSERT_EQ(got.size(), 1u);
+    ASSERT_EQ(got.size(), 1U);
     EXPECT_EQ(got.at(0).reply.connect_lifetime, 1234);
     EXPECT_EQ(fx.servers[0]->last_request_flags, oob::request_flag_probe_only);
 }
@@ -1224,7 +1224,7 @@ TEST(ProbeExchange, ProbesAnIPv6Server)
     server.stop();
 
     ASSERT_TRUE(cb.done);
-    ASSERT_EQ(cb.results.size(), 1u);
+    ASSERT_EQ(cb.results.size(), 1U);
     EXPECT_EQ(cb.results[0].addr.to_string(), "::1");
     EXPECT_EQ(cb.results[0].reply.priority, 4);
 }
@@ -1272,7 +1272,7 @@ TEST(ProbeExchange, ProbesBothFamiliesInOneRun)
     v6.stop();
 
     ASSERT_TRUE(cb.done);
-    ASSERT_EQ(cb.results.size(), 2u) << "both families must answer";
+    ASSERT_EQ(cb.results.size(), 2U) << "both families must answer";
     std::map<size_t, ServerProber::Result> got;
     for (const auto &r : cb.results)
         got.emplace(r.remote_index, r);
@@ -1296,12 +1296,12 @@ TEST(ProbeExchange, PacedWaveReachesEveryServer)
                     Time::Duration::milliseconds(20));
     const auto got = fx.run();
 
-    ASSERT_EQ(got.size(), 3u) << "pacing must not lose a probe";
+    ASSERT_EQ(got.size(), 3U) << "pacing must not lose a probe";
     EXPECT_EQ(got.at(0).reply.priority, 1);
     EXPECT_EQ(got.at(1).reply.priority, 2);
     EXPECT_EQ(got.at(2).reply.priority, 3);
     for (size_t i = 0; i < fx.servers.size(); ++i)
-        EXPECT_EQ(fx.servers[i]->requests_received, 1u) << "server " << i;
+        EXPECT_EQ(fx.servers[i]->requests_received, 1U) << "server " << i;
 }
 
 TEST(ProbeExchange, WindowStartsAfterTheLastProbeNotTheFirst)
@@ -1315,9 +1315,9 @@ TEST(ProbeExchange, WindowStartsAfterTheLastProbeNotTheFirst)
                     Time::Duration::milliseconds(100));
     const auto got = fx.run(Time::Duration::milliseconds(150));
 
-    EXPECT_EQ(got.size(), 3u) << "the wave outlived the window and was truncated";
+    EXPECT_EQ(got.size(), 3U) << "the wave outlived the window and was truncated";
     for (size_t i = 0; i < fx.servers.size(); ++i)
-        EXPECT_EQ(fx.servers[i]->requests_received, 1u) << "server " << i << " never probed";
+        EXPECT_EQ(fx.servers[i]->requests_received, 1U) << "server " << i << " never probed";
 }
 
 TEST(ProbeExchange, AnsweringEveryProbeEndsTheRunWithoutTheWindow)
@@ -1329,7 +1329,7 @@ TEST(ProbeExchange, AnsweringEveryProbeEndsTheRunWithoutTheWindow)
     ProbeFixture fx({{.priority = 1}, {.priority = 2}, {.priority = 3}});
     const auto got = fx.run(Time::Duration::seconds(10));
 
-    EXPECT_EQ(got.size(), 3u);
+    EXPECT_EQ(got.size(), 3U);
 }
 
 namespace {
@@ -1421,11 +1421,11 @@ void check_second_wave_follows_the_flags(const Time::Duration &spacing)
 
     ASSERT_TRUE(cb.done);
     for (size_t i = 0; i < 3; ++i)
-        EXPECT_EQ(v4[i]->requests_received, 1u) << "first wave, remote " << i;
-    EXPECT_EQ(v6[0]->requests_received, 1u) << "probe_more: another server behind the same name";
-    EXPECT_EQ(v6[1]->requests_received, 0u) << "addrs_equal: the same server a second way";
-    EXPECT_EQ(v6[2]->requests_received, 1u) << "unflagged, and the budget stretched to it";
-    EXPECT_EQ(cb.results.size(), 5u) << "every probe sent was answered";
+        EXPECT_EQ(v4[i]->requests_received, 1U) << "first wave, remote " << i;
+    EXPECT_EQ(v6[0]->requests_received, 1U) << "probe_more: another server behind the same name";
+    EXPECT_EQ(v6[1]->requests_received, 0U) << "addrs_equal: the same server a second way";
+    EXPECT_EQ(v6[2]->requests_received, 1U) << "unflagged, and the budget stretched to it";
+    EXPECT_EQ(cb.results.size(), 5U) << "every probe sent was answered";
 }
 
 } // namespace
@@ -1514,10 +1514,10 @@ TEST(ProbeExchange, ABlackholedFamilyIsRetriedOnTheOther)
     ASSERT_TRUE(cb.done);
     for (size_t i = 0; i < 2; ++i)
     {
-        EXPECT_EQ(v6[i]->requests_received, 1u) << "the first wave went to v6, remote " << i;
-        EXPECT_EQ(v4[i]->requests_received, 1u) << "and the retry to v4, remote " << i;
+        EXPECT_EQ(v6[i]->requests_received, 1U) << "the first wave went to v6, remote " << i;
+        EXPECT_EQ(v4[i]->requests_received, 1U) << "and the retry to v4, remote " << i;
     }
-    ASSERT_EQ(cb.results.size(), 2u) << "both remotes reachable after all";
+    ASSERT_EQ(cb.results.size(), 2U) << "both remotes reachable after all";
     for (const auto &r : cb.results)
         EXPECT_FALSE(r.addr.is_ipv6());
 }
@@ -1572,9 +1572,9 @@ TEST(ProbeExchange, StoppingMidWaveLeavesTheTailUnsent)
     io_ctx.run();
 
     EXPECT_FALSE(cb.done) << "stop() must not invoke the callback";
-    EXPECT_EQ(servers[0]->requests_received, 1u) << "the first probe had already gone";
-    EXPECT_EQ(servers[1]->requests_received, 0u) << "the tail must not be sent after stop()";
-    EXPECT_EQ(servers[2]->requests_received, 0u);
+    EXPECT_EQ(servers[0]->requests_received, 1U) << "the first probe had already gone";
+    EXPECT_EQ(servers[1]->requests_received, 0U) << "the tail must not be sent after stop()";
+    EXPECT_EQ(servers[2]->requests_received, 0U);
 }
 
 // The second wave's grace runs from its own first reply. A first-wave server
@@ -1639,7 +1639,7 @@ TEST(ProbeExchange, ALateFirstWaveReplyDoesNotStartTheSecondWavesGrace)
     io_ctx.run();
 
     ASSERT_TRUE(cb.done);
-    EXPECT_EQ(a6->requests_received, 1u) << "probe_more sent the second wave to it";
+    EXPECT_EQ(a6->requests_received, 1U) << "probe_more sent the second wave to it";
     const bool heard_a6 = std::ranges::any_of(cb.results, [](const ServerProber::Result &r)
                                               { return r.remote_index == 0 && r.addr.is_ipv6(); });
     EXPECT_TRUE(heard_a6) << "its reply was the second wave's first";

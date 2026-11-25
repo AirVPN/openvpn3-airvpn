@@ -148,7 +148,7 @@ TEST_F(NetPolicyLiveTest, AttachSucceedsAndDetachRemovesIt)
 
     ASSERT_NO_THROW(policy.attach(att));
     ASSERT_TRUE(policy.has_attachment("o3nptest0"));
-    ASSERT_EQ(policy.attachment_count(), 1u);
+    ASSERT_EQ(policy.attachment_count(), 1U);
 
     if (nft_cli_available())
     {
@@ -186,7 +186,7 @@ TEST_F(NetPolicyLiveTest, ReattachingTheSameDeviceReplacesItsRule)
     NetPolicy::Policy policy;
     ASSERT_NO_THROW(policy.attach(make_attachment("o3nptest2", "10.224.0.1")));
     ASSERT_NO_THROW(policy.attach(make_attachment("o3nptest2", "10.224.0.1")));
-    ASSERT_EQ(policy.attachment_count(), 1u);
+    ASSERT_EQ(policy.attachment_count(), 1U);
 }
 
 TEST_F(NetPolicyLiveTest, ShutdownDetachesEveryDevice)
@@ -196,10 +196,10 @@ TEST_F(NetPolicyLiveTest, ShutdownDetachesEveryDevice)
     NetPolicy::Policy policy;
     ASSERT_NO_THROW(policy.attach(make_attachment("o3nptest3", "10.225.0.1")));
     ASSERT_NO_THROW(policy.attach(make_attachment("o3nptest4", "10.226.0.1")));
-    ASSERT_EQ(policy.attachment_count(), 2u);
+    ASSERT_EQ(policy.attachment_count(), 2U);
 
     policy.shutdown();
-    ASSERT_EQ(policy.attachment_count(), 0u);
+    ASSERT_EQ(policy.attachment_count(), 0U);
 }
 
 TEST_F(NetPolicyLiveTest, AttachOnMissingDeviceThrows)

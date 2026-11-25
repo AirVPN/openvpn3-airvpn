@@ -809,14 +809,14 @@ TEST_F(PsidCookieTlsCryptV2Test, SessionDerivesItsKeyFromTheWkcOnItsFirstPacket)
 
     ASSERT_EQ(pcookie_impl->intercept(pkt, f.cli_addr), PsidCookie::Intercept::HANDLE_2ND);
     // the cookie layer unwrapped the WKc to answer the packet, and judged nothing
-    ASSERT_EQ(meta_factory->n_created, 0u);
+    ASSERT_EQ(meta_factory->n_created, 0U);
 
     CookieSession session(spf->clone_proto_config(), f.cookie_psid);
-    EXPECT_GT(session.recv(pkt), 0u);
+    EXPECT_GT(session.recv(pkt), 0U);
 
     // One hook for the client, made where the record is judged and shown it once
-    EXPECT_EQ(meta_factory->n_created, 1u);
-    EXPECT_EQ(meta_factory->last->n_calls, 1u);
+    EXPECT_EQ(meta_factory->n_created, 1U);
+    EXPECT_EQ(meta_factory->last->n_calls, 1U);
 }
 
 TEST_F(PsidCookieTlsCryptV2Test, ThirdPacketParsesWKcMetadata)
@@ -834,11 +834,11 @@ TEST_F(PsidCookieTlsCryptV2Test, ThirdPacketParsesWKcMetadata)
 
     // the record reaches the hook from the session's own unwrap of the same WKc, once
     CookieSession session(spf->clone_proto_config(), f.cookie_psid);
-    ASSERT_GT(session.recv(pkt), 0u);
+    ASSERT_GT(session.recv(pkt), 0U);
 
-    ASSERT_EQ(meta_factory->n_created, 1u);
+    ASSERT_EQ(meta_factory->n_created, 1U);
     ASSERT_TRUE(meta_factory->last);
-    EXPECT_EQ(meta_factory->last->n_calls, 1u);
+    EXPECT_EQ(meta_factory->last->n_calls, 1U);
     EXPECT_EQ(meta_factory->last->type_seen, 0x00);
     EXPECT_EQ(meta_factory->last->payload_seen, metadata);
 }
@@ -860,7 +860,7 @@ TEST_F(PsidCookieTlsCryptV2Test, SessionDropsAPacketWhoseWkcDoesNotUnwrap)
     pkt.data()[pkt.size() - 32] ^= 0x01;
 
     CookieSession session(spf->clone_proto_config(), f.cookie_psid);
-    EXPECT_EQ(session.recv(pkt), 0u);
+    EXPECT_EQ(session.recv(pkt), 0U);
 }
 
 /**
@@ -908,8 +908,8 @@ TEST_F(PsidCookieSingleServerKeyTest, SessionDerivesItsKeyWithNoServerKeyId)
     ASSERT_EQ(pcookie_impl->intercept(pkt, f.cli_addr), PsidCookie::Intercept::HANDLE_2ND);
 
     CookieSession session(spf->clone_proto_config(), f.cookie_psid);
-    EXPECT_GT(session.recv(pkt), 0u);
-    EXPECT_EQ(meta_factory->n_created, 1u);
+    EXPECT_GT(session.recv(pkt), 0U);
+    EXPECT_EQ(meta_factory->n_created, 1U);
 }
 
 // The client key is the one part of a WKc that has to be there, and the check for it counted
@@ -962,7 +962,7 @@ TEST_F(PsidCookieTlsCryptV2Test, FirstPacketIsLeftAsItArrived)
     const std::string wire = buf_to_string(pkt);
 
     EXPECT_EQ(pcookie_impl->intercept(pkt, f.cli_addr), PsidCookie::Intercept::HANDLE_1ST);
-    EXPECT_EQ(transport->n_sent, 1u);
+    EXPECT_EQ(transport->n_sent, 1U);
 
     EXPECT_EQ(pkt.size(), wire_size);
     EXPECT_EQ(buf_to_string(pkt), wire);
@@ -1004,7 +1004,7 @@ TEST_F(PsidCookieTlsCryptV2OnlyTest, ControlNetValidateAcceptsTheWkcBearingPacke
     EXPECT_TRUE(session.proto.control_net_validate(pt, *bp));
 
     // the pre-filter and the path it filters for have to agree
-    EXPECT_GT(session.recv(pkt), 0u);
+    EXPECT_GT(session.recv(pkt), 0U);
 }
 
 // A cookie layer built without a tls-auth key has no tls-auth HMAC contexts, so a
@@ -1048,7 +1048,7 @@ TEST_F(PsidCookieTlsCryptV2Test, ControlNetValidateAcceptsTheWkcBearingPacketOnA
     EXPECT_TRUE(session.proto.control_net_validate(pt, *bp));
 
     // the pre-filter and the path it filters for have to agree
-    EXPECT_GT(session.recv(pkt), 0u);
+    EXPECT_GT(session.recv(pkt), 0U);
 }
 
 // The exemption follows the opcode, not the mode: one carrying no WKc keys nothing and stays
@@ -1214,10 +1214,10 @@ TEST_F(PsidCookieTlsCryptV2Test, SessionKeepsNoKeyFromAPacketThatFailedToAuthent
                                                               wkc_v1_op_field());
 
     CookieSession session(spf->clone_proto_config(), f.cookie_psid);
-    EXPECT_EQ(session.recv(spoofed), 0u);
+    EXPECT_EQ(session.recv(spoofed), 0U);
 
     // one datagram, and the client can still connect
-    EXPECT_GT(session.recv(good), 0u);
+    EXPECT_GT(session.recv(good), 0U);
 }
 
 // Authenticating at the tls-crypt layer only says the sender holds the Kc it supplied its
@@ -1239,10 +1239,10 @@ TEST_F(PsidCookieTlsCryptV2Test, SessionKeepsNoPeerPsidFromAPacketThatFailedToAu
     bogus_cookie_psid.randomize(*pcookie_impl->pcfg_.rng);
 
     CookieSession session(spf->clone_proto_config(), f.cookie_psid);
-    EXPECT_EQ(session.recv(build_foreign_third_packet(bogus_cookie_psid)), 0u);
+    EXPECT_EQ(session.recv(build_foreign_third_packet(bogus_cookie_psid)), 0U);
 
     // one datagram, and the client can still connect
-    EXPECT_GT(session.recv(good), 0u);
+    EXPECT_GT(session.recv(good), 0U);
 }
 
 // The other side of that coin: a packet of the peer's own that yields no message must keep
@@ -1296,10 +1296,10 @@ TEST_F(PsidCookieTlsCryptV2Test, SessionWithoutACookieLayerJudgesTheRecordItself
 
     // the packet reaches the session without passing intercept() first
     CookieSession session(spf->clone_proto_config(), f.cookie_psid);
-    EXPECT_GT(session.recv(pkt), 0u);
+    EXPECT_GT(session.recv(pkt), 0U);
 
-    EXPECT_EQ(meta_factory->n_created, 1u);
-    EXPECT_EQ(meta_factory->last->n_calls, 1u);
+    EXPECT_EQ(meta_factory->n_created, 1U);
+    EXPECT_EQ(meta_factory->last->n_calls, 1U);
 }
 
 // Unwrapping a WKc says this server issued it, not that the sender holds the Kc inside: a
@@ -1319,12 +1319,12 @@ TEST_F(PsidCookieTlsCryptV2Test, UnauthenticatedWkcRunsNoMetadataHook)
 
     CookieSession session(spf->clone_proto_config(), f.cookie_psid);
 
-    EXPECT_EQ(session.recv(spoofed), 0u);
-    EXPECT_EQ(meta_factory->n_created, 0u);
+    EXPECT_EQ(session.recv(spoofed), 0U);
+    EXPECT_EQ(meta_factory->n_created, 0U);
 
     // un-keyed again, so the second attempt judges no more than the first
-    EXPECT_EQ(session.recv(spoofed), 0u);
-    EXPECT_EQ(meta_factory->n_created, 0u);
+    EXPECT_EQ(session.recv(spoofed), 0U);
+    EXPECT_EQ(meta_factory->n_created, 0U);
     EXPECT_FALSE(meta_factory->last);
 
     // the real client still connects, its record seen once
@@ -1332,8 +1332,8 @@ TEST_F(PsidCookieTlsCryptV2Test, UnauthenticatedWkcRunsNoMetadataHook)
                                                            f.cookie_psid,
                                                            make_wkc("v=1,type=external"),
                                                            wkc_v1_op_field());
-    EXPECT_GT(session.recv(good), 0u);
-    EXPECT_EQ(meta_factory->n_created, 1u);
+    EXPECT_GT(session.recv(good), 0U);
+    EXPECT_EQ(meta_factory->n_created, 1U);
     EXPECT_EQ(meta_factory->last->payload_seen, "v=1,type=external");
 }
 
@@ -1352,8 +1352,8 @@ TEST_F(PsidCookieTlsCryptV2Test, SessionWithoutMetadataFactoryMakesNoHandler)
     ASSERT_EQ(pcookie_impl->intercept(pkt, f.cli_addr), PsidCookie::Intercept::HANDLE_2ND);
 
     CookieSession session(spf->clone_proto_config(), f.cookie_psid);
-    EXPECT_GT(session.recv(pkt), 0u);
-    EXPECT_EQ(meta_factory->n_created, 0u);
+    EXPECT_GT(session.recv(pkt), 0U);
+    EXPECT_EQ(meta_factory->n_created, 0U);
 }
 
 TEST_F(PsidCookieTlsCryptV2Test, TimestampMetadataIsNotUserMetadata)
@@ -1369,10 +1369,10 @@ TEST_F(PsidCookieTlsCryptV2Test, TimestampMetadataIsNotUserMetadata)
     ASSERT_EQ(pcookie_impl->intercept(pkt, f.cli_addr), PsidCookie::Intercept::HANDLE_2ND);
 
     CookieSession session(spf->clone_proto_config(), f.cookie_psid);
-    ASSERT_GT(session.recv(pkt), 0u);
+    ASSERT_GT(session.recv(pkt), 0U);
 
     ASSERT_TRUE(meta_factory->last);
-    EXPECT_EQ(meta_factory->last->n_calls, 1u);
+    EXPECT_EQ(meta_factory->last->n_calls, 1U);
     EXPECT_EQ(meta_factory->last->type_seen, 0x01);
 }
 
@@ -1387,10 +1387,10 @@ TEST_F(PsidCookieTlsCryptV2Test, WkcWithoutMetadataReportsNoMetadata)
     ASSERT_EQ(pcookie_impl->intercept(pkt, f.cli_addr), PsidCookie::Intercept::HANDLE_2ND);
 
     CookieSession session(spf->clone_proto_config(), f.cookie_psid);
-    ASSERT_GT(session.recv(pkt), 0u);
+    ASSERT_GT(session.recv(pkt), 0U);
 
     ASSERT_TRUE(meta_factory->last);
-    EXPECT_EQ(meta_factory->last->n_calls, 1u);
+    EXPECT_EQ(meta_factory->last->n_calls, 1U);
     EXPECT_EQ(meta_factory->last->type_seen, -1);
 }
 
@@ -1410,7 +1410,7 @@ TEST_F(PsidCookieTlsCryptV2Test, DroppedThirdPacketRunsNoMetadataHook)
 
     EXPECT_EQ(pcookie_impl->intercept(pkt, f.cli_addr), PsidCookie::Intercept::DROP_2ND);
     // no handler was made for it, so nothing saw the record ...
-    EXPECT_EQ(meta_factory->n_created, 0u);
+    EXPECT_EQ(meta_factory->n_created, 0U);
     EXPECT_FALSE(meta_factory->last);
 }
 
@@ -1431,6 +1431,6 @@ TEST_F(PsidCookieTlsCryptV2Test, PacketRejectedByMetadataHookIsDroppedAndCounted
     ASSERT_EQ(pcookie_impl->intercept(pkt, f.cli_addr), PsidCookie::Intercept::HANDLE_2ND);
 
     CookieSession session(spf->clone_proto_config(), f.cookie_psid);
-    EXPECT_EQ(session.recv(pkt), 0u);
+    EXPECT_EQ(session.recv(pkt), 0U);
     EXPECT_EQ(session.rec->names, "TLS_CRYPT_META_FAIL");
 }
