@@ -40,6 +40,8 @@ add_executable(coreUnitTests
         test_comp.cpp
         test_b64.cpp
         test_verify_x509_name.cpp
+        test_kuparse.cpp
+        test_remote_cert.cpp
         test_ssl.cpp
         test_sslctx.cpp
         test_continuation.cpp
@@ -94,6 +96,7 @@ add_executable(coreUnitTests
         test_cliopt.cpp
         test_string.cpp
         test_buffer.cpp
+        test_bufstream.cpp
         test_proto.cpp
         test_peerid.cpp
 )

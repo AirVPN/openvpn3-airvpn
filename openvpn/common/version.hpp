@@ -15,6 +15,6 @@
 
 #ifndef OPENVPN_VERSION
 
-#define OPENVPN_VERSION "3.12 AirVPN (20261125)"
+#define OPENVPN_VERSION "3.12 AirVPN (20261130)"
 
 #endif
