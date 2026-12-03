@@ -749,9 +749,14 @@ class MySocketProtect : public SocketProtect
 
             eval.routeList.push_back(re);
         }
-      }
-      catch (const std::exception& e)
-      {
+
+        if (!eval.error)
+        {
+            ClientOptions::parse_local_bind(options, config);
+        }
+    }
+    catch (const std::exception &e)
+    {
         eval.error = true;
         eval.message = Unicode::utf8_printable<std::string>(std::string("ERR_PROFILE_GENERIC: ") + e.what(), 256);
 	  }

@@ -501,13 +501,17 @@ namespace openvpn {
 		  const Protocol block_proto = get_proto(*conn_block, default_proto);
 		  const std::string block_port = get_port(*conn_block, default_port);
 
-		  // unsupported options
-		  if (flags & WARN_UNSUPPORTED)
-		    {
-		      unsupported_in_connection_block(*conn_block, "http-proxy");
-		      unsupported_in_connection_block(*conn_block, "http-proxy-option");
-		      unsupported_in_connection_block(*conn_block, "http-proxy-user-pass");
-		    }
+            // unsupported options
+            if (flags & WARN_UNSUPPORTED)
+            {
+                unsupported_in_connection_block(*conn_block, "http-proxy");
+                unsupported_in_connection_block(*conn_block, "http-proxy-option");
+                unsupported_in_connection_block(*conn_block, "http-proxy-user-pass");
+                unsupported_in_connection_block(*conn_block, "lport");
+                unsupported_in_connection_block(*conn_block, "local");
+                unsupported_in_connection_block(*conn_block, "bind");
+                unsupported_in_connection_block(*conn_block, "nobind");
+            }
 
 		  // connection block options encapsulation via user-defined factory
 		  {
@@ -673,6 +677,56 @@ namespace openvpn {
 	  if (item_changed && !enable_cache)
 	    reset_item(index.item());
 	}
+    }
+
+    /**
+     * Reorder the connection list best-first from a probe ranking. The list
+     * itself stays probe-agnostic. Call once, before the connect loop starts.
+     *
+     * Named items lead, in ranking order, each with its resolved addresses
+     * sorted into the order its element lists; unnamed addresses and unnamed
+     * items keep their relative order at the back. Nothing is dropped.
+     *
+     * @param ranking best-first, each element naming an item by its index in
+     *        the current list plus that item's addresses in the order to try
+     *        them
+     */
+    void reorder_for_probe(const std::vector<std::pair<size_t, std::vector<IP::Addr>>> &ranking)
+    {
+        std::vector<Item::Ptr> reordered;
+        reordered.reserve(list.size());
+        std::vector<bool> taken(list.size(), false);
+
+        for (const auto &[idx, addrs] : ranking)
+        {
+            if (idx >= list.size() || taken[idx])
+                continue;
+            taken[idx] = true;
+            const Item::Ptr &item = list[idx];
+            if (item->res_addr_list)
+                reorder_addrs(*item->res_addr_list, addrs);
+            reordered.push_back(item);
+        }
+
+        for (size_t i = 0; i < list.size(); ++i)
+            if (!taken[i])
+                reordered.push_back(list[i]);
+
+        list.swap(reordered);
+        index.reset();
+    }
+
+    // Reorder @p ral so that the addresses in @p order lead, in that order. An
+    // address @p order does not name sorts to order.size(), so the ones it does
+    // not name keep their relative order behind those it does.
+    static void reorder_addrs(ResolvedAddrList &ral, const std::vector<IP::Addr> &order)
+    {
+        const auto rank = [&order](const ResolvedAddr::Ptr &a)
+        {
+            return std::ranges::find(order, a->addr) - order.begin();
+        };
+        std::ranges::stable_sort(ral, [&rank](const ResolvedAddr::Ptr &a, const ResolvedAddr::Ptr &b)
+                                 { return rank(a) < rank(b); });
     }
 
     // Return details about current connection entry.
