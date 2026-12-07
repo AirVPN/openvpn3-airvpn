@@ -16,7 +16,10 @@
 
 #include "test_common.hpp"
 
+#include <algorithm>
+#include <array>
 #include <cstdint>
+#include <iterator>
 #include <memory>
 #include <chrono>
 #include <map>
@@ -37,6 +40,7 @@
 #include <openvpn/ssl/oob_probe.hpp>
 
 using namespace openvpn;
+using namespace std::chrono_literals;
 
 namespace {
 
@@ -76,11 +80,15 @@ class FakeProbeServer
         std::uint16_t flags = 0;
     };
 
-    FakeProbeServer(openvpn_io::io_context &io_ctx, const ProtoContext::ProtoConfig::Ptr &cfg, const SessionStats::Ptr &stats, const bool echo_request_id_arg = true, const bool v6_arg = false) // NOLINT(misc-include-cleaner) -- openvpn_io is the asio indirection used across the tree
+    //! @param port_arg the port to answer on, or 0 to be given a free one. A
+    //!                 remote's addresses all share the port its config names,
+    //!                 so covering one over both families takes the same port
+    //!                 bound twice.
+    FakeProbeServer(openvpn_io::io_context &io_ctx, const ProtoContext::ProtoConfig::Ptr &cfg, const SessionStats::Ptr &stats, const bool echo_request_id_arg = true, const bool v6_arg = false, const unsigned short port_arg = 0) // NOLINT(misc-include-cleaner) -- openvpn_io is the asio indirection used across the tree
         : v6(v6_arg), socket(io_ctx), wrap(cfg, stats), echo_request_id(echo_request_id_arg)
     {
         socket.open(v6 ? openvpn_io::ip::udp::v6() : openvpn_io::ip::udp::v4());
-        socket.bind(openvpn_io::ip::udp::endpoint(openvpn_io::ip::make_address(address()), 0));
+        socket.bind(openvpn_io::ip::udp::endpoint(openvpn_io::ip::make_address(address()), port_arg));
     }
 
     //! Loopback address this server answers on, in the form a config wants it.
@@ -101,6 +109,8 @@ class FakeProbeServer
 
     void stop()
     {
+        for (auto &t : delayed)
+            t->cancel();
         openvpn_io::error_code ec;
         socket.close(ec);
     }
@@ -110,6 +120,9 @@ class FakeProbeServer
 
     //! Receive but never answer, as an address that is simply not there.
     bool silent = false;
+
+    //! Answer this long after the request arrives, as a distant server would.
+    std::chrono::milliseconds reply_delay{0};
 
     //! flags of the last probe request received, for the caller to assert on
     std::uint32_t last_request_flags = 0;
@@ -178,8 +191,22 @@ class FakeProbeServer
         BufferAllocated rwork;
         wrap.wrap(rbuf, rwork);
 
-        openvpn_io::error_code ec;
-        socket.send_to(rbuf.const_buffer(), sender, 0, ec);
+        if (reply_delay <= 0ms)
+        {
+            openvpn_io::error_code ec;
+            socket.send_to(rbuf.const_buffer(), sender, 0, ec);
+            return;
+        }
+        // delayed owns the timer and stop() cancels every one of them, so the
+        // handler does not have to hold it alive and nothing here is copied
+        auto &timer = delayed.emplace_back(std::make_shared<openvpn_io::steady_timer>(socket.get_executor()));
+        timer->expires_after(reply_delay);
+        timer->async_wait([this, reply = std::make_shared<BufferAllocated>(std::move(rbuf)), sender](const openvpn_io::error_code &error)
+                          {
+                              if (error)
+                                  return;
+                              openvpn_io::error_code ec;
+                              socket.send_to(reply->const_buffer(), sender, 0, ec); });
     }
 
     // declared before the socket: the constructor body opens it by family
@@ -188,6 +215,7 @@ class FakeProbeServer
     openvpn_io::ip::udp::socket socket;
     ProtoContext::ProbeWrap wrap;
     bool echo_request_id;
+    std::vector<std::shared_ptr<openvpn_io::steady_timer>> delayed;
 };
 
 struct Collector : public ServerProber::NotifyCallback
@@ -566,6 +594,345 @@ TEST(ProbeTargets, EmptyInputSelectsNothing)
 {
     EXPECT_TRUE(ServerProber::select_first_wave({}).empty());
     EXPECT_TRUE(ServerProber::select_first_wave({{}, {}}).empty());
+}
+
+// ---------------------------------------------------------------------------
+// Second-wave target selection.
+//
+// Pure policy as well: what the replies said in, addresses out. The ranking
+// itself is ProbeRank's business, so the order here is simply given.
+
+namespace {
+
+ServerProber::Result mk_reply(size_t index, std::uint16_t flags)
+{
+    return {.remote_index = index, .reply = {.flags = flags}};
+}
+
+//! The first address of every remote: what a first wave above the ceiling
+//! sends to, and so what a later wave must not send to again.
+std::vector<ServerProber::Target> fronts_of(const std::vector<std::vector<ServerProber::Target>> &grid)
+{
+    std::vector<ServerProber::Target> out;
+    out.reserve(grid.size());
+    std::ranges::transform(grid, std::back_inserter(out), [](const auto &addrs)
+                           { return addrs.front(); });
+    return out;
+}
+
+} // namespace
+
+TEST(ProbeSecondWave, AddrsEqualIsNeverProbedAgain)
+{
+    // One server reached several ways: another probe measures the same thing.
+    const auto grid = make_grid(2, 3);
+    const auto probed = fronts_of(grid);
+    const auto sel = ServerProber::select_second_wave(grid,
+                                                      {mk_reply(0, oob::reply_flag_addrs_equal), mk_reply(1, 0)},
+                                                      probed);
+
+    ASSERT_FALSE(sel.empty());
+    EXPECT_EQ(distinct_remotes(sel), 1u);
+    EXPECT_EQ(sel.front().index, 1u);
+}
+
+TEST(ProbeSecondWave, ProbeMoreIsProbedWhateverItsRank)
+{
+    // Remote 1 ranked behind remote 0, but distinct servers sit behind its
+    // name, so how the one address we happened to pick ranked says nothing
+    // about the others.
+    const auto grid = make_grid(2, 2);
+    const auto probed = fronts_of(grid);
+    const auto sel = ServerProber::select_second_wave(grid,
+                                                      {mk_reply(0, 0), mk_reply(1, oob::reply_flag_probe_more)},
+                                                      probed);
+
+    ASSERT_EQ(sel.size(), 2u);
+    EXPECT_EQ(sel.front().index, 1u) << "probe_more outranks the leader here";
+}
+
+TEST(ProbeSecondWave, TheUnflaggedGetWhatTheBudgetLeaves)
+{
+    // 40 remotes with one unprobed address each, so the cap bites. The one
+    // carrying probe_more is taken first although it ranked last, then the
+    // others in rank order until the budget runs out.
+    const auto grid = make_grid(40, 2);
+    const auto probed = fronts_of(grid);
+    std::vector<ServerProber::Result> ranked;
+    for (size_t i = 0; i < 40; ++i)
+        ranked.push_back(mk_reply(i, i == 39 ? oob::reply_flag_probe_more : 0));
+
+    const auto sel = ServerProber::select_second_wave(grid, ranked, probed);
+
+    ASSERT_EQ(sel.size(), ServerProber::max_probes_per_wave);
+    EXPECT_EQ(sel.front().index, 39u);
+    EXPECT_EQ(sel[1].index, 0u) << "then the best ranked of the rest";
+    EXPECT_EQ(sel.back().index, 30u) << "and the budget stops there";
+}
+
+TEST(ProbeSecondWave, ASilentRemoteIsNotProbedAgain)
+{
+    // Remote 1 never answered, so nothing it holds is known to be worth a
+    // packet -- unlike a blackholed family, which is its own case.
+    const auto grid = make_grid(2, 2);
+    const auto probed = fronts_of(grid);
+    const auto sel = ServerProber::select_second_wave(grid, {mk_reply(0, 0)}, probed);
+
+    ASSERT_FALSE(sel.empty());
+    EXPECT_EQ(distinct_remotes(sel), 1u);
+    EXPECT_EQ(sel.front().index, 0u);
+}
+
+TEST(ProbeSecondWave, ARemoteThatAnsweredTwiceIsTakenOnce)
+{
+    const auto grid = make_grid(1, 3);
+    const auto probed = fronts_of(grid);
+    const auto sel = ServerProber::select_second_wave(grid, {mk_reply(0, 0), mk_reply(0, 0)}, probed);
+
+    EXPECT_EQ(sel.size(), 2u) << "its two unprobed addresses, not those twice over";
+}
+
+TEST(ProbeSecondWave, NothingUnprobedSelectsNothing)
+{
+    // What the first wave covers entirely -- every configuration at or under
+    // the ceiling -- leaves no second wave to send.
+    const auto grid = make_grid(3, 1);
+    const auto probed = fronts_of(grid);
+    const std::vector<ServerProber::Result> ranked{mk_reply(0, oob::reply_flag_probe_more),
+                                                   mk_reply(1, 0),
+                                                   mk_reply(2, 0)};
+
+    EXPECT_TRUE(ServerProber::select_second_wave(grid, ranked, probed).empty());
+}
+
+// ---------------------------------------------------------------------------
+// Retrying a blackholed family.
+//
+// Pure policy: what was probed and what answered in, what to try instead out.
+
+namespace {
+
+// n remotes, each resolving to a v6 address and then a v4 one.
+std::vector<std::vector<ServerProber::Target>> make_dual_grid(size_t n)
+{
+    std::vector<std::vector<ServerProber::Target>> per_remote;
+    for (size_t i = 0; i < n; ++i)
+        per_remote.push_back({mk_target(i, "fd00::" + std::to_string(i + 1)),
+                              mk_target(i, "10.0.0." + std::to_string(i + 1))});
+    return per_remote;
+}
+
+ServerProber::Result mk_answer(size_t index, const std::string &address, std::uint16_t flags = 0)
+{
+    return {.remote_index = index, .addr = IP::Addr::from_string(address), .reply = {.flags = flags}};
+}
+
+} // namespace
+
+TEST(ProbeFamilyRetry, AFamilyThatAnsweredNothingIsRetriedOnTheOther)
+{
+    // The case this exists for: every remote resolved v6-first, the host has a
+    // v6 address that routes nowhere, and all three probes vanished. That the
+    // v4 addresses have never answered either is not held against them -- a
+    // family never probed is untried, not dead.
+    const auto grid = make_dual_grid(3);
+    const auto probed = fronts_of(grid);
+
+    const auto sel = ServerProber::select_family_retry(grid, {}, probed);
+
+    ASSERT_EQ(sel.size(), 3u);
+    for (size_t i = 0; i < 3; ++i)
+    {
+        EXPECT_EQ(sel[i].index, i);
+        EXPECT_TRUE(sel[i].ep.address().is_v4()) << "remote " << i;
+    }
+}
+
+TEST(ProbeFamilyRetry, OneReplyClearsTheFamily)
+{
+    // A family that answered anywhere is working; the rest of its silence is
+    // servers being down, which is a measurement and not a fault to route
+    // around.
+    const auto grid = make_dual_grid(3);
+    const auto probed = fronts_of(grid);
+
+    EXPECT_TRUE(ServerProber::select_family_retry(grid, {mk_answer(1, "fd00::2")}, probed).empty());
+}
+
+TEST(ProbeFamilyRetry, OnlyTheRemotesOfTheDeadFamilyAreRetried)
+{
+    const auto grid = make_dual_grid(2);
+    const std::vector<ServerProber::Target> probed{grid[0].back(), grid[1].front()}; // v4, v6
+
+    const auto sel = ServerProber::select_family_retry(grid, {mk_answer(0, "10.0.0.1")}, probed);
+
+    ASSERT_EQ(sel.size(), 1u);
+    EXPECT_EQ(sel.front().index, 1u);
+    EXPECT_TRUE(sel.front().ep.address().is_v4());
+}
+
+TEST(ProbeFamilyRetry, SilenceEverywhereRetriesNothing)
+{
+    // Both families probed, both silent: there is nowhere to retry to, and
+    // repeating the whole wave on a hunch would only cost the connect time.
+    const auto grid = make_dual_grid(2);
+    const std::vector<ServerProber::Target> probed{grid[0].back(), grid[1].front()};
+
+    EXPECT_TRUE(ServerProber::select_family_retry(grid, {}, probed).empty());
+}
+
+TEST(ProbeFamilyRetry, ARemoteWithNoOtherFamilyIsLeftAlone)
+{
+    auto grid = make_dual_grid(2);
+    grid[1].pop_back(); // remote 1 resolved v6 only
+    const auto probed = fronts_of(grid);
+
+    const auto sel = ServerProber::select_family_retry(grid, {}, probed);
+
+    ASSERT_EQ(sel.size(), 1u);
+    EXPECT_EQ(sel.front().index, 0u);
+}
+
+TEST(ProbeFamilyRetry, AnAddressAlreadyProbedIsNotProbedAgain)
+{
+    // Remote 0 was probed on both families and answered on v4, so only v6 is
+    // written off and remote 0 has nothing left to try. Remote 1, probed on
+    // the dead family alone, does.
+    const auto grid = make_dual_grid(2);
+    const std::vector<ServerProber::Target> probed{grid[0].front(), grid[0].back(), grid[1].front()};
+
+    const auto sel = ServerProber::select_family_retry(grid, {mk_answer(0, "10.0.0.1")}, probed);
+
+    ASSERT_EQ(sel.size(), 1u);
+    EXPECT_EQ(sel.front().index, 1u);
+}
+
+TEST(ProbeFamilyRetry, NeverExceedsTheCeiling)
+{
+    const auto grid = make_dual_grid(40);
+    const auto probed = fronts_of(grid);
+
+    EXPECT_EQ(ServerProber::select_family_retry(grid, {}, probed).size(),
+              ServerProber::max_probes_per_wave);
+}
+
+// ---------------------------------------------------------------------------
+// The two choosers sharing one budget.
+
+namespace {
+
+// Remotes 0 and 1 were probed on v6 and said nothing; remote 2 was probed on
+// v4, answered, and asked for its other addresses to be probed too. So there
+// is a retry to make and a second opinion to collect, and they compete.
+struct Contested
+{
+    std::vector<std::vector<ServerProber::Target>> grid = make_dual_grid(3);
+    std::vector<ServerProber::Target> probed{grid[0].front(), grid[1].front(), grid[2].back()};
+    std::vector<ServerProber::Result> ranked{mk_answer(2, "10.0.0.3", oob::reply_flag_probe_more)};
+};
+
+} // namespace
+
+TEST(ProbeNextWave, TheRetriesComeFirst)
+{
+    const Contested c;
+
+    const auto wave = ServerProber::select_next_wave(c.grid, c.ranked, c.probed, 8);
+
+    ASSERT_EQ(wave.targets.size(), 3u);
+    EXPECT_EQ(wave.retries, 2u);
+    EXPECT_EQ(wave.targets[0].index, 0u) << "retried";
+    EXPECT_EQ(wave.targets[1].index, 1u) << "retried";
+    EXPECT_TRUE(wave.targets[0].ep.address().is_v4());
+    EXPECT_TRUE(wave.targets[1].ep.address().is_v4());
+    EXPECT_EQ(wave.targets[2].index, 2u) << "probe_more, on what the retries left";
+}
+
+TEST(ProbeNextWave, TheRetriesEatTheBudgetBeforeTheSecondOpinions)
+{
+    // Two retries and a ceiling of two: the remote that asked to be probed
+    // again is simply not, because reaching a remote at all comes first.
+    const Contested c;
+
+    const auto wave = ServerProber::select_next_wave(c.grid, c.ranked, c.probed, 2);
+
+    ASSERT_EQ(wave.targets.size(), 2u);
+    EXPECT_EQ(wave.retries, 2u);
+    for (const auto &target : wave.targets)
+        EXPECT_NE(target.index, 2u);
+}
+
+TEST(ProbeNextWave, NeverExceedsTheCeiling)
+{
+    // 40 remotes probed on a blackholed v6 and one of them heard on v4 asking
+    // for more: far more to do than a wave can hold, either way round.
+    const auto grid = make_dual_grid(40);
+    auto probed = fronts_of(grid);
+    probed.push_back(grid[39].back()); // and one of them on its other family too
+    const std::vector<ServerProber::Result> ranked{mk_answer(39, "10.0.0.40", oob::reply_flag_probe_more)};
+
+    const auto wave = ServerProber::select_next_wave(grid, ranked, probed);
+
+    EXPECT_EQ(wave.targets.size(), ServerProber::max_probes_per_wave);
+}
+
+TEST(ProbeNextWave, NothingToDoSelectsNothing)
+{
+    const auto grid = make_dual_grid(2);
+    const std::vector<ServerProber::Target> probed{grid[0].front(), grid[1].back()}; // v6, v4
+
+    // both families probed and both silent: nowhere to retry to, and no reply
+    // to act on
+    const auto wave = ServerProber::select_next_wave(grid, {}, probed);
+
+    EXPECT_TRUE(wave.targets.empty());
+    EXPECT_EQ(wave.retries, 0u);
+}
+
+// ---------------------------------------------------------------------------
+// The cut-off.
+//
+// Pure policy again: a duration in, a duration out, both measured from the
+// moment the last probe of the wave went out. Compared raw, because the
+// ms-to-1/1024s conversion is lossy and a sum of two converted values is not
+// the conversion of their sum.
+
+namespace {
+
+constexpr auto grace_ms = ServerProber::default_reply_grace_ms;
+
+} // namespace
+
+TEST(ProbeCutoff, NothingAnsweredWaitsOutTheWindow)
+{
+    const auto window = Time::Duration::milliseconds(300);
+    EXPECT_EQ(ServerProber::reply_cutoff(std::nullopt, window).raw(), window.raw());
+}
+
+TEST(ProbeCutoff, TheGraceRunsFromTheFirstReply)
+{
+    const auto window = Time::Duration::milliseconds(300);
+    const auto first = Time::Duration::milliseconds(40);
+    EXPECT_EQ(ServerProber::reply_cutoff(first, window).raw(),
+              (first + Time::Duration::milliseconds(grace_ms)).raw());
+}
+
+TEST(ProbeCutoff, AReplyThatBeatTheLastProbeOutStartsTheGraceImmediately)
+{
+    // A probe sent early in a paced wave can be answered before the tail of
+    // that wave is even on the wire. The grace still runs from the last probe,
+    // so the remotes probed last are not charged for the pacing.
+    const auto window = Time::Duration::milliseconds(300);
+    EXPECT_EQ(ServerProber::reply_cutoff(Time::Duration(), window).raw(),
+              Time::Duration::milliseconds(grace_ms).raw());
+}
+
+TEST(ProbeCutoff, TheWindowIsStillTheCeiling)
+{
+    // A reply landing near the end of the window does not buy the stragglers
+    // extra time past it.
+    const auto window = Time::Duration::milliseconds(300);
+    EXPECT_EQ(ServerProber::reply_cutoff(Time::Duration::milliseconds(290), window).raw(), window.raw());
 }
 
 // ---------------------------------------------------------------------------
@@ -953,6 +1320,208 @@ TEST(ProbeExchange, WindowStartsAfterTheLastProbeNotTheFirst)
         EXPECT_EQ(fx.servers[i]->requests_received, 1u) << "server " << i << " never probed";
 }
 
+TEST(ProbeExchange, AnsweringEveryProbeEndsTheRunWithoutTheWindow)
+{
+    // A ten-second window that nothing waits for: all three servers answer, so
+    // there is nothing left to wait for and the run ends with the last reply.
+    // run() pumps for three seconds at most and requires the callback by then,
+    // which only finishing ahead of the window satisfies.
+    ProbeFixture fx({{.priority = 1}, {.priority = 2}, {.priority = 3}});
+    const auto got = fx.run(Time::Duration::seconds(10));
+
+    EXPECT_EQ(got.size(), 3u);
+}
+
+namespace {
+
+//! One resolved address, shaped like what RemoteList::set_endpoint_range()
+//! consumes, so a test can give a remote more than one address without
+//! resolving anything.
+struct FakeResolved
+{
+    openvpn_io::ip::udp::endpoint ep;
+
+    const openvpn_io::ip::udp::endpoint &endpoint() const
+    {
+        return ep;
+    }
+};
+
+} // namespace
+
+namespace {
+
+// The second wave follows the flags, at a given probe spacing.
+void check_second_wave_follows_the_flags(const Time::Duration &spacing)
+{
+    openvpn_io::io_context io_ctx(1);
+    Frame::Ptr frame(new Frame(Frame::Context(512, 2048, 512, 0, 16, BufAllocFlags::NO_FLAGS)));
+    StrongRandomAPI::Ptr rng(new FakeSecureRand(0x33));
+    Time time = Time::now();
+    SessionStats::Ptr stats(new SessionStats());
+
+    // Three names, each with two addresses: the v4 loopback, which a wave
+    // capped at three takes one of per remote, and the v6 one, which only a
+    // second wave reaches. Both answer on the port the config names.
+    constexpr std::array<std::uint16_t, 3> announce{oob::reply_flag_probe_more, oob::reply_flag_addrs_equal, 0};
+    std::vector<std::unique_ptr<FakeProbeServer>> v4;
+    std::vector<std::unique_ptr<FakeProbeServer>> v6;
+    std::string cfg_text;
+    for (size_t i = 0; i < 3; ++i)
+    {
+        auto s4 = std::make_unique<FakeProbeServer>(io_ctx, make_plain_config(frame, rng, time), stats);
+        s4->reply.flags = announce[i];
+        s4->start();
+        auto s6 = std::make_unique<FakeProbeServer>(io_ctx, make_plain_config(frame, rng, time), stats, true, true, s4->port());
+        s6->reply.flags = announce[i];
+        s6->start();
+        cfg_text += "remote 127.0.0.1 ";
+        cfg_text += std::to_string(s4->port());
+        cfg_text += " udp\n";
+        v4.push_back(std::move(s4));
+        v6.push_back(std::move(s6));
+    }
+
+    OptionList cfg;
+    cfg.parse_from_config(cfg_text, nullptr);
+    cfg.update_map();
+    const RandomAPI::Ptr norng;
+    RemoteList::Ptr rl(new RemoteList(cfg, "", 0, nullptr, norng));
+    const auto v4addr = openvpn_io::ip::make_address("127.0.0.1");
+    const auto v6addr = openvpn_io::ip::make_address("::1");
+    for (size_t i = 0; i < 3; ++i)
+    {
+        // the port here is ignored: get_endpoint() takes it from the config
+        const std::vector<FakeResolved> resolved{{openvpn_io::ip::udp::endpoint(v4addr, 0)},
+                                                 {openvpn_io::ip::udp::endpoint(v6addr, 0)}};
+        rl->get_item(i)->set_endpoint_range(resolved, nullptr, 0);
+    }
+
+    const auto prober = std::make_shared<ServerProber>(io_ctx,
+                                                       rl,
+                                                       make_plain_config(frame, rng, time),
+                                                       nullptr,
+                                                       stats,
+                                                       Time::Duration::milliseconds(300),
+                                                       spacing,
+                                                       /*cap*/ 3);
+    Collector cb;
+    prober->start(&cb);
+
+    // Pump until the run reports rather than for a fixed stretch: the server
+    // that is never probed holds a receive, so the work never runs out.
+    for (int i = 0; i < 100 && !cb.done; ++i)
+        io_ctx.run_one_for(std::chrono::milliseconds(20));
+    for (auto &s : v4)
+        s->stop();
+    for (auto &s : v6)
+        s->stop();
+    prober->stop();
+    io_ctx.run();
+
+    ASSERT_TRUE(cb.done);
+    for (size_t i = 0; i < 3; ++i)
+        EXPECT_EQ(v4[i]->requests_received, 1u) << "first wave, remote " << i;
+    EXPECT_EQ(v6[0]->requests_received, 1u) << "probe_more: another server behind the same name";
+    EXPECT_EQ(v6[1]->requests_received, 0u) << "addrs_equal: the same server a second way";
+    EXPECT_EQ(v6[2]->requests_received, 1u) << "unflagged, and the budget stretched to it";
+    EXPECT_EQ(cb.results.size(), 5u) << "every probe sent was answered";
+}
+
+} // namespace
+
+TEST(ProbeExchange, TheSecondWaveFollowsTheFlags)
+{
+    if (!ipv6_loopback_available())
+        GTEST_SKIP() << "no IPv6 loopback on this host";
+    check_second_wave_follows_the_flags(Time::Duration());
+}
+
+// Paced, the second wave is still going out when the first wave's cut-off
+// comes due, so that timer has to be gone by the time the second wave starts.
+TEST(ProbeExchange, APacedSecondWaveIsSentInFull)
+{
+    if (!ipv6_loopback_available())
+        GTEST_SKIP() << "no IPv6 loopback on this host";
+    check_second_wave_follows_the_flags(Time::Duration::milliseconds(60));
+}
+
+TEST(ProbeExchange, ABlackholedFamilyIsRetriedOnTheOther)
+{
+    if (!ipv6_loopback_available())
+        GTEST_SKIP() << "no IPv6 loopback on this host";
+
+    openvpn_io::io_context io_ctx(1);
+    Frame::Ptr frame(new Frame(Frame::Context(512, 2048, 512, 0, 16, BufAllocFlags::NO_FLAGS)));
+    StrongRandomAPI::Ptr rng(new FakeSecureRand(0x33));
+    Time time = Time::now();
+    SessionStats::Ptr stats(new SessionStats());
+
+    // Two names, each with a v6 address that receives and never answers and a
+    // v4 address that works -- a blackholed IPv6 path, as far as the client
+    // can tell. The first wave goes to the v6 addresses and hears nothing.
+    std::vector<std::unique_ptr<FakeProbeServer>> v4;
+    std::vector<std::unique_ptr<FakeProbeServer>> v6;
+    std::string cfg_text;
+    for (size_t i = 0; i < 2; ++i)
+    {
+        auto s4 = std::make_unique<FakeProbeServer>(io_ctx, make_plain_config(frame, rng, time), stats);
+        s4->start();
+        auto s6 = std::make_unique<FakeProbeServer>(io_ctx, make_plain_config(frame, rng, time), stats, true, true, s4->port());
+        s6->silent = true;
+        s6->start();
+        cfg_text += "remote 127.0.0.1 ";
+        cfg_text += std::to_string(s4->port());
+        cfg_text += " udp\n";
+        v4.push_back(std::move(s4));
+        v6.push_back(std::move(s6));
+    }
+
+    OptionList cfg;
+    cfg.parse_from_config(cfg_text, nullptr);
+    cfg.update_map();
+    const RandomAPI::Ptr norng;
+    RemoteList::Ptr rl(new RemoteList(cfg, "", 0, nullptr, norng));
+    const auto v4addr = openvpn_io::ip::make_address("127.0.0.1");
+    const auto v6addr = openvpn_io::ip::make_address("::1");
+    for (size_t i = 0; i < 2; ++i)
+    {
+        const std::vector<FakeResolved> resolved{{openvpn_io::ip::udp::endpoint(v6addr, 0)},
+                                                 {openvpn_io::ip::udp::endpoint(v4addr, 0)}};
+        rl->get_item(i)->set_endpoint_range(resolved, nullptr, 0);
+    }
+
+    const auto prober = std::make_shared<ServerProber>(io_ctx,
+                                                       rl,
+                                                       make_plain_config(frame, rng, time),
+                                                       nullptr,
+                                                       stats,
+                                                       Time::Duration::milliseconds(300),
+                                                       Time::Duration(),
+                                                       /*cap*/ 2);
+    Collector cb;
+    prober->start(&cb);
+
+    for (int i = 0; i < 100 && !cb.done; ++i)
+        io_ctx.run_one_for(std::chrono::milliseconds(20));
+    for (auto &s : v4)
+        s->stop();
+    for (auto &s : v6)
+        s->stop();
+    prober->stop();
+    io_ctx.run();
+
+    ASSERT_TRUE(cb.done);
+    for (size_t i = 0; i < 2; ++i)
+    {
+        EXPECT_EQ(v6[i]->requests_received, 1u) << "the first wave went to v6, remote " << i;
+        EXPECT_EQ(v4[i]->requests_received, 1u) << "and the retry to v4, remote " << i;
+    }
+    ASSERT_EQ(cb.results.size(), 2u) << "both remotes reachable after all";
+    for (const auto &r : cb.results)
+        EXPECT_FALSE(r.addr.is_ipv6());
+}
+
 TEST(ProbeExchange, StoppingMidWaveLeavesTheTailUnsent)
 {
     // stop() during a paced wave must cancel the pacing timer, not fire the
@@ -1006,4 +1575,72 @@ TEST(ProbeExchange, StoppingMidWaveLeavesTheTailUnsent)
     EXPECT_EQ(servers[0]->requests_received, 1u) << "the first probe had already gone";
     EXPECT_EQ(servers[1]->requests_received, 0u) << "the tail must not be sent after stop()";
     EXPECT_EQ(servers[2]->requests_received, 0u);
+}
+
+// The second wave's grace runs from its own first reply. A first-wave server
+// answering late, after its own wave was cut off, is not that reply.
+TEST(ProbeExchange, ALateFirstWaveReplyDoesNotStartTheSecondWavesGrace)
+{
+    if (!ipv6_loopback_available())
+        GTEST_SKIP() << "no IPv6 loopback on this host";
+
+    openvpn_io::io_context io_ctx(1);
+    Frame::Ptr frame(new Frame(Frame::Context(512, 2048, 512, 0, 16, BufAllocFlags::NO_FLAGS)));
+    StrongRandomAPI::Ptr rng(new FakeSecureRand(0x33));
+    Time time = Time::now();
+    SessionStats::Ptr stats(new SessionStats());
+
+    // Remote 0 answers at once on v4 with probe_more; its v6 address, which only
+    // the second wave reaches, answers 250 ms after being asked. Remote 1
+    // answers 100 ms late: after the first wave's 50 ms grace, but before
+    // remote 0's v6 address does.
+    auto a4 = std::make_unique<FakeProbeServer>(io_ctx, make_plain_config(frame, rng, time), stats);
+    a4->reply.flags = oob::reply_flag_probe_more;
+    a4->start();
+    auto a6 = std::make_unique<FakeProbeServer>(io_ctx, make_plain_config(frame, rng, time), stats, true, true, a4->port());
+    a6->reply_delay = 250ms;
+    a6->start();
+    auto late = std::make_unique<FakeProbeServer>(io_ctx, make_plain_config(frame, rng, time), stats);
+    late->reply_delay = 100ms;
+    late->start();
+
+    OptionList cfg;
+    cfg.parse_from_config("remote 127.0.0.1 " + std::to_string(a4->port()) + " udp\n"
+                              + "remote 127.0.0.1 " + std::to_string(late->port()) + " udp\n",
+                          nullptr);
+    cfg.update_map();
+    const RandomAPI::Ptr norng;
+    RemoteList::Ptr rl(new RemoteList(cfg, "", 0, nullptr, norng));
+    const auto v4addr = openvpn_io::ip::make_address("127.0.0.1");
+    const auto v6addr = openvpn_io::ip::make_address("::1");
+    const std::vector<FakeResolved> both{{openvpn_io::ip::udp::endpoint(v4addr, 0)},
+                                         {openvpn_io::ip::udp::endpoint(v6addr, 0)}};
+    rl->get_item(0)->set_endpoint_range(both, nullptr, 0);
+    const std::vector<FakeResolved> v4only{{openvpn_io::ip::udp::endpoint(v4addr, 0)}};
+    rl->get_item(1)->set_endpoint_range(v4only, nullptr, 0);
+
+    // cap 2 against three addresses: the first wave takes one per remote
+    const auto prober = std::make_shared<ServerProber>(io_ctx,
+                                                       rl,
+                                                       make_plain_config(frame, rng, time),
+                                                       nullptr,
+                                                       stats,
+                                                       Time::Duration::milliseconds(1000),
+                                                       Time::Duration(),
+                                                       /*cap*/ 2);
+    Collector cb;
+    prober->start(&cb);
+    for (int i = 0; i < 200 && !cb.done; ++i)
+        io_ctx.run_one_for(std::chrono::milliseconds(20));
+    a4->stop();
+    a6->stop();
+    late->stop();
+    prober->stop();
+    io_ctx.run();
+
+    ASSERT_TRUE(cb.done);
+    EXPECT_EQ(a6->requests_received, 1u) << "probe_more sent the second wave to it";
+    const bool heard_a6 = std::ranges::any_of(cb.results, [](const ServerProber::Result &r)
+                                              { return r.remote_index == 0 && r.addr.is_ipv6(); });
+    EXPECT_TRUE(heard_a6) << "its reply was the second wave's first";
 }
