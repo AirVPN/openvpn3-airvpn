@@ -92,18 +92,18 @@ TEST(ServConf, ServerDirectiveDerivesGatewayAndPool)
     const ServerAPI::Config config = apply_text("server 10.20.0.0 255.255.255.0\n");
     ASSERT_EQ(config.gateway.to_string(), "10.20.0.1");
     ASSERT_EQ(config.pool_start.to_string(), "10.20.0.2");
-    ASSERT_EQ(config.prefix_len, 24u);
+    ASSERT_EQ(config.prefix_len, 24U);
     // /24 less network, gateway and broadcast -- matches OpenVPN 2's pool with
     // topology subnet, which runs to .254.
-    ASSERT_EQ(config.pool_size, 253u);
+    ASSERT_EQ(config.pool_size, 253U);
 }
 
 TEST(ServConf, ServerDirectiveHonoursNarrowerMask)
 {
     const ServerAPI::Config config = apply_text("server 10.30.0.0 255.255.255.128\n");
     ASSERT_EQ(config.gateway.to_string(), "10.30.0.1");
-    ASSERT_EQ(config.prefix_len, 25u);
-    ASSERT_EQ(config.pool_size, 125u);
+    ASSERT_EQ(config.prefix_len, 25U);
+    ASSERT_EQ(config.pool_size, 125U);
 }
 
 // A /30 is the narrowest usable server subnet: network, gateway, one client,
@@ -113,7 +113,7 @@ TEST(ServConf, ServerDirectiveAcceptsTheNarrowestUsableMask)
     const ServerAPI::Config config = apply_text("server 10.40.0.0 255.255.255.252\n");
     ASSERT_EQ(config.gateway.to_string(), "10.40.0.1");
     ASSERT_EQ(config.pool_start.to_string(), "10.40.0.2");
-    ASSERT_EQ(config.pool_size, 1u);
+    ASSERT_EQ(config.pool_size, 1U);
 }
 
 TEST(ServConf, ServerDirectiveRejectsAMaskWithNoRoom)
@@ -228,11 +228,11 @@ TEST(ServConf, ListenerAndLimitsAreMapped)
                                                 "reneg-sec 900\n");
     ASSERT_EQ(config.bind_addr, "10.0.0.5");
     ASSERT_EQ(config.port, 1195);
-    ASSERT_EQ(config.max_clients, 64u);
-    ASSERT_EQ(config.tun_mtu, 1400u);
-    ASSERT_EQ(config.keepalive_ping, 7u);
-    ASSERT_EQ(config.keepalive_timeout, 42u);
-    ASSERT_EQ(config.renegotiate_seconds, 900u);
+    ASSERT_EQ(config.max_clients, 64U);
+    ASSERT_EQ(config.tun_mtu, 1400U);
+    ASSERT_EQ(config.keepalive_ping, 7U);
+    ASSERT_EQ(config.keepalive_timeout, 42U);
+    ASSERT_EQ(config.renegotiate_seconds, 900U);
 }
 
 TEST(ServConf, PolicyFlagsAreMapped)
@@ -280,7 +280,7 @@ TEST(ServConf, PushDirectivesAreCollectedInOrder)
 {
     const ServerAPI::Config config = apply_text("push \"dhcp-option DNS 10.0.0.1\"\n"
                                                 "push \"redirect-gateway def1\"\n");
-    ASSERT_EQ(config.extra_push.size(), 2u);
+    ASSERT_EQ(config.extra_push.size(), 2U);
     ASSERT_EQ(config.extra_push[0], "dhcp-option DNS 10.0.0.1");
     ASSERT_EQ(config.extra_push[1], "redirect-gateway def1");
 }
@@ -294,7 +294,7 @@ TEST(ServConf, HarmlessDirectivesAreIgnoredAndReported)
 {
     std::vector<std::string> ignored;
     apply_text("persist-key\npersist-tun\nverb 4\nstatus /tmp/x\n", ignored);
-    ASSERT_EQ(ignored.size(), 4u);
+    ASSERT_EQ(ignored.size(), 4U);
     // Reported by name so nothing disappears without a trace.
     ASSERT_NE(std::find(ignored.begin(), ignored.end(), "persist-key"), ignored.end());
     ASSERT_NE(std::find(ignored.begin(), ignored.end(), "status"), ignored.end());

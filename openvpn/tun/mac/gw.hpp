@@ -127,7 +127,7 @@ class MacGatewayInfo
         auto cp = reinterpret_cast<char *>(rtm_aux + 1);
         if (rtm_aux->rtm_addrs)
         {
-            for (unsigned int i = 1; i; i <<= 1u)
+            for (unsigned int i = 1; i; i <<= 1U)
             {
                 if (i & rtm_aux->rtm_addrs)
                 {

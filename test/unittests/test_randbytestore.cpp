@@ -59,7 +59,7 @@ TEST(randbytestore, get_byte_order_u32)
     EXPECT_EQ(rbs.get_byte(rng), 0xDE);
 
     // Exactly one RNG call for four bytes
-    EXPECT_EQ(rng.call_count(), 1u);
+    EXPECT_EQ(rng.call_count(), 1U);
 }
 
 // Correct behaviour: bytes are extracted LSB-first from a 64-bit value.
@@ -78,7 +78,7 @@ TEST(randbytestore, get_byte_order_u64)
     EXPECT_EQ(rbs.get_byte(rng), 0x01);
 
     // Exactly one RNG call for eight bytes
-    EXPECT_EQ(rng.call_count(), 1u);
+    EXPECT_EQ(rng.call_count(), 1U);
 }
 
 // Correct behaviour: a second RNG call is made only after all bytes are consumed.
@@ -90,11 +90,11 @@ TEST(randbytestore, refill_on_exhaustion)
     // Consume first word (4 bytes)
     for (int i = 0; i < 4; ++i)
         rbs.get_byte(rng);
-    EXPECT_EQ(rng.call_count(), 1u);
+    EXPECT_EQ(rng.call_count(), 1U);
 
     // First byte of second word triggers the refill
     EXPECT_EQ(rbs.get_byte(rng), 0xDD);
-    EXPECT_EQ(rng.call_count(), 2u);
+    EXPECT_EQ(rng.call_count(), 2U);
 }
 
 // Correct behaviour: fill() populates a struct with the expected bytes.
@@ -120,7 +120,7 @@ TEST(randbytestore, fill_struct)
     EXPECT_EQ(b[6], 0x06);
     EXPECT_EQ(b[7], 0x05);
 
-    EXPECT_EQ(rng.call_count(), 2u);
+    EXPECT_EQ(rng.call_count(), 2U);
 }
 
 // Incorrect behaviour: wrong byte order would be caught by this test.
@@ -145,7 +145,7 @@ TEST(randbytestore, no_early_refill)
     rbs.get_byte(rng);
 
     // Three bytes consumed from a 32-bit word — still only one RNG call
-    EXPECT_EQ(rng.call_count(), 1u);
+    EXPECT_EQ(rng.call_count(), 1U);
 }
 
 // Incorrect behaviour: a missed refill (stale data) would produce a zero byte
@@ -168,5 +168,5 @@ TEST(randbytestore, no_missed_refill)
         rbs2.get_byte(rng2);
 
     EXPECT_EQ(rbs2.get_byte(rng2), 0x01); // LSB of 0xABCDEF01
-    EXPECT_EQ(rng2.call_count(), 2u);
+    EXPECT_EQ(rng2.call_count(), 2U);
 }

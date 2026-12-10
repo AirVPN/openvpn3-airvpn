@@ -50,10 +50,10 @@ TEST(TunSink, SendAlwaysSucceedsAndEmptiesBuffer)
 
     BufferAllocated buf(16, BufAllocFlags::NO_FLAGS);
     buf_append_string(buf, "payload");
-    ASSERT_GT(buf.size(), 0u);
+    ASSERT_GT(buf.size(), 0U);
 
     ASSERT_TRUE(inst.tun_send(buf));
-    ASSERT_EQ(buf.size(), 0u);
+    ASSERT_EQ(buf.size(), 0U);
 }
 
 TEST(TunSink, NativeHandleIsUndefined)

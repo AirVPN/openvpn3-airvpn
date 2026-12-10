@@ -51,8 +51,8 @@ TEST(PeerRoutesPool, HandsOutAddressesFromPoolStartUpward)
     ASSERT_EQ(l1.addr(), IP::Addr::from_string("10.8.0.2"));
     ASSERT_EQ(l2.addr(), IP::Addr::from_string("10.8.0.3"));
     ASSERT_EQ(l3.addr(), IP::Addr::from_string("10.8.0.4"));
-    ASSERT_EQ(pool.available(), 252u - 3u);
-    ASSERT_EQ(routes.size(), 3u);
+    ASSERT_EQ(pool.available(), 252U - 3U);
+    ASSERT_EQ(routes.size(), 3U);
 }
 
 TEST(PeerRoutesPool, ThrowsOncePoolIsExhausted)
@@ -66,8 +66,8 @@ TEST(PeerRoutesPool, ThrowsOncePoolIsExhausted)
 
     // The failed acquire must not have consumed anything or left a route
     // behind for a session that never got an address.
-    ASSERT_EQ(pool.available(), 0u);
-    ASSERT_EQ(routes.size(), 1u);
+    ASSERT_EQ(pool.available(), 0U);
+    ASSERT_EQ(routes.size(), 1U);
 }
 
 TEST(PeerRoutesPool, ReleasedAddressIsReusedLastNotFirst)
@@ -85,7 +85,7 @@ TEST(PeerRoutesPool, ReleasedAddressIsReusedLastNotFirst)
     PeerRoutes::Lease l3(pool, routes, &s3);
 
     l1.release();
-    ASSERT_EQ(pool.available(), 1u);
+    ASSERT_EQ(pool.available(), 1U);
 
     PeerRoutes::Lease l4(pool, routes, &s4);
     ASSERT_EQ(l4.addr(), first); // only one free, so it comes back round
@@ -122,13 +122,13 @@ TEST(PeerRoutesLease, ReleaseDropsBothTheRouteAndThePoolEntry)
 
     PeerRoutes::Lease lease(pool, routes, &s1);
     const IP::Addr addr = lease.addr();
-    ASSERT_EQ(pool.available(), 251u);
+    ASSERT_EQ(pool.available(), 251U);
 
     lease.release();
 
     ASSERT_EQ(routes.lookup(addr), nullptr);
-    ASSERT_EQ(routes.size(), 0u);
-    ASSERT_EQ(pool.available(), 252u);
+    ASSERT_EQ(routes.size(), 0U);
+    ASSERT_EQ(pool.available(), 252U);
 }
 
 TEST(PeerRoutesLease, ReleaseIsIdempotent)
@@ -143,7 +143,7 @@ TEST(PeerRoutesLease, ReleaseIsIdempotent)
     lease.release();
     lease.release();
 
-    ASSERT_EQ(pool.available(), 252u);
+    ASSERT_EQ(pool.available(), 252U);
     ASSERT_FALSE(static_cast<bool>(lease));
 }
 
@@ -162,7 +162,7 @@ TEST(PeerRoutesLease, DestructorReleasesWithoutAnExplicitCall)
     }
 
     ASSERT_EQ(routes.lookup(addr), nullptr);
-    ASSERT_EQ(pool.available(), 252u);
+    ASSERT_EQ(pool.available(), 252U);
 }
 
 TEST(PeerRoutesLease, MoveTransfersOwnershipExactlyOnce)
@@ -186,7 +186,7 @@ TEST(PeerRoutesLease, MoveTransfersOwnershipExactlyOnce)
     }
 
     ASSERT_EQ(routes.lookup(addr), nullptr);
-    ASSERT_EQ(pool.available(), 252u);
+    ASSERT_EQ(pool.available(), 252U);
 }
 
 TEST(PeerRoutesLease, MoveAssignmentReleasesWhatItOverwrites)
@@ -198,13 +198,13 @@ TEST(PeerRoutesLease, MoveAssignmentReleasesWhatItOverwrites)
     PeerRoutes::Lease a(pool, routes, &s1);
     const IP::Addr overwritten = a.addr();
     PeerRoutes::Lease b(pool, routes, &s2);
-    ASSERT_EQ(pool.available(), 250u);
+    ASSERT_EQ(pool.available(), 250U);
 
     a = std::move(b);
 
     ASSERT_EQ(routes.lookup(overwritten), nullptr);
-    ASSERT_EQ(pool.available(), 251u);
-    ASSERT_EQ(routes.size(), 1u);
+    ASSERT_EQ(pool.available(), 251U);
+    ASSERT_EQ(routes.size(), 1U);
 }
 
 TEST(PeerRoutesLease, AddressStaysReadableAfterRelease)

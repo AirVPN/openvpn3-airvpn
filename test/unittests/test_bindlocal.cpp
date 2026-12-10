@@ -301,7 +301,7 @@ TEST(OvpnDcoWinPeer, NoBindLeavesWildcardAndPortZero)
 
     EXPECT_EQ(peer.Local.Addr4.sin_family, AF_INET);
     EXPECT_EQ(peer.Local.Addr4.sin_port, 0);
-    EXPECT_EQ(peer.Local.Addr4.sin_addr.s_addr, 0u);
+    EXPECT_EQ(peer.Local.Addr4.sin_addr.s_addr, 0U);
 }
 
 TEST(OvpnDcoWinPeer, IPv6RemoteFillsTheV6Union)

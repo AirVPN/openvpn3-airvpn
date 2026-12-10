@@ -327,7 +327,7 @@ TEST(AuthcertOpenssl, SerialParse)
 
 TEST(AuthcertOpenssl, SnJson1)
 {
-    const Json::Value jv(81985529216486895ll);
+    const Json::Value jv(81985529216486895LL);
     const AuthCert::Serial ser(jv);
     ASSERT_EQ(ser.to_string(), "01:23:45:67:89:ab:cd:ef");
 }
