@@ -100,13 +100,19 @@ class ServerProber : public std::enable_shared_from_this<ServerProber>
      * @param stats_arg          where socket and protocol errors are counted
      * @param probe_window_arg   the ceiling on the probe phase as a whole, not
      *                           on each wave; a run normally ends at the
-     *                           earlier cut-off, see default_reply_grace_ms
+     *                           earlier cut-off, see reply_grace_arg
      * @param probe_spacing_arg  the gap between two probe sends; zero or less
      *                           puts the whole wave on the wire at once
      * @param probe_cap_arg      the ceiling on each wave. A constructor
      *                           argument so a test can reach the behaviour
      *                           above the ceiling without standing up 32
      *                           servers; production has no reason to pass it.
+     * @param reply_grace_arg    how long to wait on from the later of a wave's
+     *                           last probe and its first reply, see
+     *                           default_reply_grace_ms. A constructor
+     *                           argument so a test that must see every reply
+     *                           can survive a loaded host; production has no
+     *                           reason to pass it.
      */
     ServerProber(openvpn_io::io_context &io_context_arg,
                  RemoteList::Ptr remote_list_arg,
@@ -115,7 +121,8 @@ class ServerProber : public std::enable_shared_from_this<ServerProber>
                  SessionStats::Ptr stats_arg,
                  const Time::Duration &probe_window_arg,
                  const Time::Duration &probe_spacing_arg = Time::Duration::milliseconds(default_probe_spacing_ms),
-                 const size_t probe_cap_arg = max_probes_per_wave)
+                 const size_t probe_cap_arg = max_probes_per_wave,
+                 const Time::Duration &reply_grace_arg = Time::Duration::milliseconds(default_reply_grace_ms))
         : io_context(io_context_arg),
           remote_list(std::move(remote_list_arg)),
           proto_config(std::move(proto_config_arg)),
@@ -124,6 +131,7 @@ class ServerProber : public std::enable_shared_from_this<ServerProber>
           probe_window(probe_window_arg),
           probe_spacing(probe_spacing_arg),
           probe_cap(probe_cap_arg),
+          reply_grace(reply_grace_arg),
           timer(io_context_arg),
           pace_timer(io_context_arg),
           probe_wrap(proto_config, stats)
@@ -285,14 +293,17 @@ class ServerProber : public std::enable_shared_from_this<ServerProber>
      *                    zero if it beat the last probe out, unset if nothing
      *                    has answered yet
      * @param window      the ceiling, also measured from the last probe sent
+     * @param grace       how long to wait on from the later of the last
+     *                    probe and the first reply
      * @return the delay, from the last probe, at which to stop waiting
      */
     static Time::Duration reply_cutoff(const std::optional<Time::Duration> &first_reply,
-                                       const Time::Duration &window)
+                                       const Time::Duration &window,
+                                       const Time::Duration &grace)
     {
         if (!first_reply)
             return window;
-        return std::min(*first_reply + Time::Duration::milliseconds(default_reply_grace_ms), window);
+        return std::min(*first_reply + grace, window);
     }
 
     /**
@@ -871,7 +882,7 @@ class ServerProber : public std::enable_shared_from_this<ServerProber>
     void arm_cutoff()
     {
         // a later wave gets only what the phase has left
-        const Time::Duration wait = std::min(reply_cutoff(first_reply_delay(), probe_window) - elapsed_since(last_probe_at),
+        const Time::Duration wait = std::min(reply_cutoff(first_reply_delay(), probe_window, reply_grace) - elapsed_since(last_probe_at),
                                              phase_remaining());
         timer.expires_after(wait);
         timer.async_wait([self = shared_from_this(), wave = waves_sent](const openvpn_io::error_code &error)
@@ -1045,6 +1056,7 @@ class ServerProber : public std::enable_shared_from_this<ServerProber>
     Time::Duration probe_window;
     Time::Duration probe_spacing;
     size_t probe_cap;
+    Time::Duration reply_grace;
 
     AsioTimer timer;
     AsioTimer pace_timer;

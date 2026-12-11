@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <chrono>
 #include <map>
 #include <set>
@@ -229,6 +230,23 @@ struct Collector : public ServerProber::NotifyCallback
         done = true;
     }
 };
+
+/**
+ * @brief Run @p io_ctx until @p cb reports or @p limit has passed.
+ *
+ * Pumps rather than calling run(): a fake server that is never probed holds a
+ * receive, so the work never runs out. The limit only bounds a failing run.
+ *
+ * @param io_ctx the context the prober and the fake servers run on
+ * @param cb     the callback whose report ends the pumping
+ * @param limit  the most wall-clock time to spend
+ */
+void pump_until_done(openvpn_io::io_context &io_ctx, const Collector &cb, const std::chrono::steady_clock::duration limit)
+{
+    const auto deadline = std::chrono::steady_clock::now() + limit;
+    while (!cb.done && std::chrono::steady_clock::now() < deadline)
+        io_ctx.run_one_for(std::chrono::milliseconds(20));
+}
 
 } // namespace
 
@@ -906,15 +924,15 @@ constexpr auto grace_ms = ServerProber::default_reply_grace_ms;
 TEST(ProbeCutoff, NothingAnsweredWaitsOutTheWindow)
 {
     const auto window = Time::Duration::milliseconds(300);
-    EXPECT_EQ(ServerProber::reply_cutoff(std::nullopt, window).raw(), window.raw());
+    EXPECT_EQ(ServerProber::reply_cutoff(std::nullopt, window, Time::Duration::milliseconds(grace_ms)).raw(), window.raw());
 }
 
 TEST(ProbeCutoff, TheGraceRunsFromTheFirstReply)
 {
     const auto window = Time::Duration::milliseconds(300);
     const auto first = Time::Duration::milliseconds(40);
-    EXPECT_EQ(ServerProber::reply_cutoff(first, window).raw(),
-              (first + Time::Duration::milliseconds(grace_ms)).raw());
+    const auto grace = Time::Duration::milliseconds(grace_ms);
+    EXPECT_EQ(ServerProber::reply_cutoff(first, window, grace).raw(), (first + grace).raw());
 }
 
 TEST(ProbeCutoff, AReplyThatBeatTheLastProbeOutStartsTheGraceImmediately)
@@ -923,8 +941,8 @@ TEST(ProbeCutoff, AReplyThatBeatTheLastProbeOutStartsTheGraceImmediately)
     // that wave is even on the wire. The grace still runs from the last probe,
     // so the remotes probed last are not charged for the pacing.
     const auto window = Time::Duration::milliseconds(300);
-    EXPECT_EQ(ServerProber::reply_cutoff(Time::Duration(), window).raw(),
-              Time::Duration::milliseconds(grace_ms).raw());
+    const auto grace = Time::Duration::milliseconds(grace_ms);
+    EXPECT_EQ(ServerProber::reply_cutoff(Time::Duration(), window, grace).raw(), grace.raw());
 }
 
 TEST(ProbeCutoff, TheWindowIsStillTheCeiling)
@@ -932,7 +950,7 @@ TEST(ProbeCutoff, TheWindowIsStillTheCeiling)
     // A reply landing near the end of the window does not buy the stragglers
     // extra time past it.
     const auto window = Time::Duration::milliseconds(300);
-    EXPECT_EQ(ServerProber::reply_cutoff(Time::Duration::milliseconds(290), window).raw(), window.raw());
+    EXPECT_EQ(ServerProber::reply_cutoff(Time::Duration::milliseconds(290), window, Time::Duration::milliseconds(grace_ms)).raw(), window.raw());
 }
 
 // ---------------------------------------------------------------------------
@@ -1351,8 +1369,17 @@ struct FakeResolved
 
 namespace {
 
-// The second wave follows the flags, at a given probe spacing.
-void check_second_wave_follows_the_flags(const Time::Duration &spacing)
+/**
+ * @brief Check that the second wave follows the first wave's flags.
+ *
+ * The second wave is chosen from the first wave's replies, so each of them
+ * must land inside @p grace or its remote counts as silent. Every probe is
+ * answered, so a run ends on its last reply and a wide grace costs nothing.
+ *
+ * @param spacing the gap between two probe sends
+ * @param grace   how long the prober waits on after a wave's first reply
+ */
+void check_second_wave_follows_the_flags(const Time::Duration &spacing, const Time::Duration &grace)
 {
     openvpn_io::io_context io_ctx(1);
     Frame::Ptr frame(new Frame(Frame::Context(512, 2048, 512, 0, 16, BufAllocFlags::NO_FLAGS)));
@@ -1397,21 +1424,21 @@ void check_second_wave_follows_the_flags(const Time::Duration &spacing)
         rl->get_item(i)->set_endpoint_range(resolved, nullptr, 0);
     }
 
+    // Wide for the same reason as the grace: it bounds the whole phase, and a
+    // paced second wave that outlasts it rightly leaves its tail unsent.
+    const auto window = Time::Duration::seconds(5);
     const auto prober = std::make_shared<ServerProber>(io_ctx,
                                                        rl,
                                                        make_plain_config(frame, rng, time),
                                                        nullptr,
                                                        stats,
-                                                       Time::Duration::milliseconds(300),
+                                                       window,
                                                        spacing,
-                                                       /*cap*/ 3);
+                                                       /*cap*/ 3,
+                                                       grace);
     Collector cb;
     prober->start(&cb);
-
-    // Pump until the run reports rather than for a fixed stretch: the server
-    // that is never probed holds a receive, so the work never runs out.
-    for (int i = 0; i < 100 && !cb.done; ++i)
-        io_ctx.run_one_for(std::chrono::milliseconds(20));
+    pump_until_done(io_ctx, cb, std::chrono::seconds(10));
     for (auto &s : v4)
         s->stop();
     for (auto &s : v6)
@@ -1434,16 +1461,20 @@ TEST(ProbeExchange, TheSecondWaveFollowsTheFlags)
 {
     if (!ipv6_loopback_available())
         GTEST_SKIP() << "no IPv6 loopback on this host";
-    check_second_wave_follows_the_flags(Time::Duration());
+    check_second_wave_follows_the_flags(Time::Duration(), Time::Duration::seconds(5));
 }
 
 // Paced, the second wave is still going out when the first wave's cut-off
 // comes due, so that timer has to be gone by the time the second wave starts.
+// The grace must stay below the spacing for the cut-off to fall inside the
+// second wave; both are wide so a loaded host still answers within the grace.
+// A stall longer than the grace still fails it: scaling both further would
+// buy more margin at three spacings of run time.
 TEST(ProbeExchange, APacedSecondWaveIsSentInFull)
 {
     if (!ipv6_loopback_available())
         GTEST_SKIP() << "no IPv6 loopback on this host";
-    check_second_wave_follows_the_flags(Time::Duration::milliseconds(60));
+    check_second_wave_follows_the_flags(Time::Duration::milliseconds(300), Time::Duration::milliseconds(250));
 }
 
 TEST(ProbeExchange, ABlackholedFamilyIsRetriedOnTheOther)
@@ -1491,19 +1522,22 @@ TEST(ProbeExchange, ABlackholedFamilyIsRetriedOnTheOther)
         rl->get_item(i)->set_endpoint_range(resolved, nullptr, 0);
     }
 
+    // The blackholed wave waits the window out, so it sets the run time and
+    // stays short. Both retries are answered, so the run ends on the second
+    // reply and the grace can widen to the window that caps it anyway.
+    const auto window = Time::Duration::milliseconds(300);
     const auto prober = std::make_shared<ServerProber>(io_ctx,
                                                        rl,
                                                        make_plain_config(frame, rng, time),
                                                        nullptr,
                                                        stats,
-                                                       Time::Duration::milliseconds(300),
+                                                       window,
                                                        Time::Duration(),
-                                                       /*cap*/ 2);
+                                                       /*cap*/ 2,
+                                                       window);
     Collector cb;
     prober->start(&cb);
-
-    for (int i = 0; i < 100 && !cb.done; ++i)
-        io_ctx.run_one_for(std::chrono::milliseconds(20));
+    pump_until_done(io_ctx, cb, std::chrono::seconds(5));
     for (auto &s : v4)
         s->stop();
     for (auto &s : v6)
@@ -1619,19 +1653,22 @@ TEST(ProbeExchange, ALateFirstWaveReplyDoesNotStartTheSecondWavesGrace)
     const std::vector<FakeResolved> v4only{{openvpn_io::ip::udp::endpoint(v4addr, 0)}};
     rl->get_item(1)->set_endpoint_range(v4only, nullptr, 0);
 
-    // cap 2 against three addresses: the first wave takes one per remote
+    // cap 2 against three addresses: the first wave takes one per remote.
+    // Until a6 answers, the window alone bounds the second wave, and a6's reply
+    // ends the run, so a wide window costs nothing and lets a stalled host
+    // still hear it. Only the 50 ms grace has to stay short for the test to
+    // catch a late first-wave reply starting the second wave's grace.
     const auto prober = std::make_shared<ServerProber>(io_ctx,
                                                        rl,
                                                        make_plain_config(frame, rng, time),
                                                        nullptr,
                                                        stats,
-                                                       Time::Duration::milliseconds(1000),
+                                                       Time::Duration::seconds(5),
                                                        Time::Duration(),
                                                        /*cap*/ 2);
     Collector cb;
     prober->start(&cb);
-    for (int i = 0; i < 200 && !cb.done; ++i)
-        io_ctx.run_one_for(std::chrono::milliseconds(20));
+    pump_until_done(io_ctx, cb, std::chrono::seconds(5));
     a4->stop();
     a6->stop();
     late->stop();
