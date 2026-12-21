@@ -71,6 +71,14 @@
 #ifndef OPENVPN_COMMON_RC_H
 #define OPENVPN_COMMON_RC_H
 
+#if defined(__SANITIZE_THREAD__) // GCC
+#define OPENVPN_RC_TSAN 1
+#elif defined(__has_feature) // Clang and GCC >= 14
+#if __has_feature(thread_sanitizer)
+#define OPENVPN_RC_TSAN 1
+#endif // __has_feature(thread_sanitizer)
+#endif // defined(__SANITIZE_THREAD__)
+
 #include <atomic>
 #include <utility>
 
@@ -80,6 +88,10 @@
 #include <iostream>
 #include <openvpn/common/demangle.hpp>
 #endif
+
+#ifdef OPENVPN_RC_TSAN
+#include <sanitizer/tsan_interface.h>
+#endif // OPENVPN_RC_TSAN
 
 namespace openvpn {
 
@@ -803,7 +815,14 @@ inline olong thread_safe_refcount::operator--() noexcept
     // http://www.boost.org/doc/libs/1_55_0/doc/html/atomic/usage_examples.html
     const olong ret = rc.fetch_sub(1, std::memory_order_release) - 1;
     if (ret == 0)
+    {
+// ThreadSanitizer does not support std::atomic_thread_fence
+#ifdef OPENVPN_RC_TSAN
+        __tsan_acquire(&rc);
+#else
         std::atomic_thread_fence(std::memory_order_acquire);
+#endif // OPENVPN_RC_TSAN
+    }
     return ret;
 }
 /**
