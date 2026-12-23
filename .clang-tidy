@@ -214,7 +214,7 @@ Checks:
   # and it is too noisy to leave in unenforced
   - '-readability-braces-around-statements'
 # Vendored third-party code with its own naming conventions:
-# openvpn/common/unicode-impl.hpp is Copyright 2001-2004 Unicode, Inc.
+# openvpn/common/unicode-impl.hpp is Copyright 1991-2015 Unicode, Inc.
 ExcludeHeaderFilterRegex: 'openvpn/common/unicode-impl\.hpp'
 WarningsAsErrors: ''
 ...
